@@ -1,0 +1,254 @@
+-- The port against the crate: every case in `Cases.idl`, whose expected
+-- results came from calling textwrap itself, plus a few examples.
+--
+-- The case data is one long string: it is built once, in each test that
+-- reads it, and passed down as `cs`.
+
+use Std.Test (assertEq)
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Collections.List as L
+use Std.Tuple (fst, snd)
+use Baler.Cases (cases)
+use Baler.Options
+use Baler.Options (Options, Penalties, LineEnding, WordSeparator, WordSplitter, WrapAlgorithm)
+use Baler.Wrap
+use Baler.Indentation
+use Baler.Core (displayWidth)
+
+digit : String -> Int -> Int
+digit cs i = stringByteAt cs i - 48
+
+@terminating
+numFrom : String -> Int -> Int -> Int -> Int -> Int
+numFrom cs i n k acc = if k >= n then acc else numFrom cs i n (k + 1) (acc * 64 + digit cs (i + k))
+
+-- An `n`-digit number at `i`, and where it ends.
+num : String -> Int -> Int -> (Int, Int)
+num cs i n = (numFrom cs i n 0 0, i + n)
+
+-- A string at `i`, and where it ends.
+str : String -> Int -> (String, Int)
+str cs i = let len = fst (num cs i 3) in (stringSlice cs (i + 3) (i + 3 + len), i + 3 + len)
+
+@terminating
+strsFrom : String -> Int -> Int -> Int -> Vector String -> (Vector String, Int)
+strsFrom cs count k from acc =
+  if k >= count
+    then (acc, from)
+    else let s = str cs from in strsFrom cs count (k + 1) (snd s) (V.pushBack acc (fst s))
+
+-- A list of strings at `i`, and where it ends.
+strs : String -> Int -> (Vector String, Int)
+strs cs i = strsFrom cs (fst (num cs i 3)) 0 (i + 3) V.empty
+
+otherPenalties : Penalties
+otherPenalties =
+  Penalties {
+    nlinePenalty = 500,
+    overflowPenalty = 100,
+    shortLastLineFraction = 3,
+    shortLastLinePenalty = 10,
+    hyphenPenalty = 50
+    }
+
+-- A setting at `i`, as options, and where it ends.
+setting : String -> Int -> (Options, Int)
+setting cs i =
+  let
+    width = num cs i 2
+  in let
+    crlf = num cs (snd width) 1
+  in let
+    initial = str cs (snd crlf)
+  in let
+    subsequent = str cs (snd initial)
+  in let
+    flags = snd subsequent
+  in let
+    flag = \k -> fst (num cs (flags + k) 1)
+  in let
+    algorithm =
+      if flag 1 == 0
+        then WrapAlgorithm.FirstFit
+        else if flag 1 == 1
+          then WrapAlgorithm.OptimalFit defaultPenalties
+          else WrapAlgorithm.OptimalFit otherPenalties
+  in let
+    o1 =
+      withLineEnding (if fst crlf == 1
+        then LineEnding.CRLF
+        else LineEnding.LF) (options (fst width))
+  in let
+    o2 = withSubsequentIndent (fst subsequent) (withInitialIndent (fst initial) o1)
+  in let
+    o3 = withWrapAlgorithm algorithm (withBreakWords (flag 0 == 1) o2)
+  in let
+    o4 =
+      withWordSeparator (if flag 2 == 1
+        then WordSeparator.UnicodeBreakProperties
+        else WordSeparator.AsciiSpace) o3
+  in (withWordSplitter (if flag 3 == 1
+    then WordSplitter.HyphenSplitter
+    else WordSplitter.NoHyphenation) o4, flags + 4)
+
+-- `xs` and then `x`, as a list.
+plus : Vector String -> String -> List String
+plus xs x = V.toList (V.pushBack xs x)
+
+one : String -> List String
+one x = #[x]
+
+-- One case at `i`: what it is, the crate's answer, the port's, and where the
+-- next case starts.
+runCase : String -> Int -> (String, List String, List String, Int)
+runCase cs i =
+  let
+    kind = fst (num cs i 1)
+  in let
+    t = str cs (i + 1)
+  in let
+    text = fst t
+  in let
+    from = snd t
+  in if kind == 0
+    then let
+      s = setting cs from
+    in let
+      wrapped = strs cs (snd s)
+    in let
+      filled = str cs (snd wrapped)
+    in let
+      opts = fst s
+    in ("wrap/fill " ++ text, plus (fst wrapped) (fst filled), plus (wrap opts text) (fill opts text), snd filled)
+    else if kind == 1
+      then let
+        w = num cs from 2
+      in let
+        filled = str cs (snd w)
+      in ("fillInplace " ++ text, one (fst filled), one (fillInplace (fst w) text), snd filled)
+      else if kind == 2
+        then let
+          prefix = str cs from
+        in let
+          result = str cs (snd prefix)
+        in ("indent " ++ fst prefix ++ " " ++ text, one (fst result), one (indent (fst prefix) text), snd result)
+        else if kind == 3
+          then let
+            result = str cs from
+          in ("dedent " ++ text, one (fst result), one (dedent text), snd result)
+          else if kind == 4
+            then let
+              unfilled = str cs from
+            in let
+              w = num cs (snd unfilled) 3
+            in let
+              ini = num cs (snd w) 2
+            in let
+              sub = num cs (snd ini) 2
+            in let
+              crlf = num cs (snd sub) 1
+            in let
+              expected =
+                #[
+                  fst unfilled,
+                  showInt (fst w) ++ " " ++ showInt (fst ini) ++ " " ++ showInt (fst sub) ++ " " ++ showInt (fst crlf)
+                ]
+            in let
+              got = unfill text
+            in let
+              o = snd got
+            in let
+              crlfFound =
+                case optionsLineEnding o of
+                  LineEnding.CRLF -> 1
+                  LineEnding.LF -> 0
+            in let
+              indents =
+                showInt (stringByteLength (optionsInitialIndent o)) ++ " " ++ showInt (stringByteLength (optionsSubsequentIndent o))
+            in let
+              summary = showInt (optionsWidth o) ++ " " ++ indents ++ " " ++ showInt crlfFound
+            in ("unfill " ++ text, expected, #[fst got, summary], snd crlf)
+            else if kind == 5
+              then let
+                s = setting cs from
+              in let
+                refilled = str cs (snd s)
+              in ("refill " ++ text, one (fst refilled), one (refill (fst s) text), snd refilled)
+              else if kind == 6
+                then let
+                  s = setting cs from
+                in let
+                  cols = num cs (snd s) 1
+                in let
+                  left = str cs (snd cols)
+                in let
+                  middle = str cs (snd left)
+                in let
+                  right = str cs (snd middle)
+                in let
+                  result = strs cs (snd right)
+                in let
+                  got = wrapColumns (fst cols) (fst s) (fst left) (fst middle) (fst right) text
+                in ("wrapColumns " ++ text, V.toList (fst result), V.toList got, snd result)
+                else let
+                  w = num cs from 3
+                in ("displayWidth " ++ text, one (showInt (fst w)), one (showInt (displayWidth text)), snd w)
+
+-- The cases from `i` on where the port and the crate differ, the last found
+-- first: (case, expected, actual).
+@terminating
+check
+   : String
+  -> Int
+  -> Int
+  -> List (String, List String, List String)
+  -> (Int, List (String, List String, List String))
+check cs i count bad =
+  if i >= stringByteLength cs
+    then (count, bad)
+    else case runCase cs i of
+      (input, expected, got, next) ->
+        check cs next (count + 1) (if expected == got then bad else (input, expected, got) :: bad)
+
+@test
+resultsMatchTheCrate : () -> () ! Test
+resultsMatchTheCrate u =
+  let
+    cs = cases
+  in let
+    result = check cs 0 0 #[]
+  in let
+    a = assertEq (fst result) 7194 "cases checked"
+  in assertEq (L.take 3 (L.reverse (snd result))) #[] "cases where the port and textwrap differ"
+
+@test
+examples : () -> () ! Test
+examples u =
+  let
+    text = "Memory safety without garbage collection."
+  in let
+    a =
+      assertEq (V.toList (wrap (options 18) text)) #[
+        "Memory safety",
+        "without garbage",
+        "collection."
+      ] "wrap"
+  in let
+    b = assertEq (fill (options 18) text) "Memory safety\nwithout garbage\ncollection." "fill"
+  in let
+    c = assertEq (indent "  " "foo\nbar\n") "  foo\n  bar\n" "indent"
+  in let
+    d = assertEq (dedent "    foo\n      bar\n") "foo\n  bar\n" "dedent"
+  in let
+    first = withWrapAlgorithm WrapAlgorithm.FirstFit (options 18)
+  in let
+    hamlet = "To be, or not to be, that is the question."
+  in let
+    e =
+      assertEq (V.toList (wrap first hamlet)) #[
+        "To be, or not to",
+        "be, that is the",
+        "question."
+      ] "first fit"
+  in assertEq (displayWidth "\U0000001B[31mred\U0000001B[0m \U000065E5\U0000672C") 8 "display width"

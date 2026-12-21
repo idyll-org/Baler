@@ -1,0 +1,16 @@
+# Written by idyll. Commit this file: it is what makes a build on
+# another machine the build you tested. Change it with `idyll update`.
+
+version = 1
+
+[[package]]
+name = "UnicodeLinebreak"
+source = "git+https://github.com/idyll-org/UnicodeLinebreak?branch=main"
+rev = "4b230a6b19412fc29958f456aaee3664176cec44"
+tree = "2a9f484c3e6d0fa703149b5a3eecb94a3973b262"
+
+[[package]]
+name = "UnicodeWidth"
+source = "git+https://github.com/idyll-org/UnicodeWidth?branch=main"
+rev = "fa8f2d4e32e84b8a677eb5fc1d2e5a5bc118fa92"
+tree = "9d46dfb66c2f6228d868a4894d367bcb676f18f4"

@@ -1,0 +1,252 @@
+-- The pieces of Rust's `str` that textwrap leans on, with Rust's meaning:
+-- `char::is_whitespace`, `char::is_alphanumeric`, `trim`, `lines`, `split`
+-- and friends. Offsets are in bytes.
+--
+-- Copyright (c) 2016 Martin Geisler, and the Idyll port's authors. Licensed
+-- under the MIT license: see LICENSE and COPYRIGHT.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.String (concatAll)
+use Std.Tuple (fst, snd)
+use Baler.Tables (alphanumeric)
+
+digit : String -> Int -> Int
+digit s i = stringByteAt s i - 48
+
+pair : String -> Int -> Int
+pair s i = digit s i * 64 + digit s (i + 1)
+
+codePoint : String -> Int -> Int
+codePoint s i = pair s i * 4096 + pair s (i + 2)
+
+@terminating
+inRanges : String -> Int -> Int -> Int -> Bool
+inRanges table cp lo hi =
+  if lo >= hi
+    then False
+    else let
+      mid = (lo + hi) / 2
+    in let
+      at = mid * 8
+    in if cp < codePoint table at
+      then inRanges table cp lo mid
+      else if cp > codePoint table (at + 4) then inRanges table cp (mid + 1) hi else True
+
+-- Rust's `char::is_alphanumeric`.
+@pub(pkg)
+isAlphanumeric : Char -> Bool
+isAlphanumeric c =
+  let
+    cp = charCode c
+  in if cp < 128
+    then (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122)
+    else inRanges alphanumeric cp 0 (stringByteLength alphanumeric / 8)
+
+-- Rust's `char::is_whitespace`: the White_Space property.
+@pub(pkg)
+isWhitespace : Char -> Bool
+isWhitespace c =
+  let
+    cp = charCode c
+  in (cp >= 9 and cp <= 13)
+    or cp == 32
+    or cp == 133
+    or cp == 160
+    or cp == 5760
+    or (cp >= 8192 and cp <= 8202)
+    or cp == 8232
+    or cp == 8233
+    or cp == 8239
+    or cp == 8287
+    or cp == 12288
+
+-- How many bytes UTF-8 takes for `c`.
+@pub(pkg)
+utf8Len : Char -> Int
+utf8Len c =
+  let
+    cp = charCode c
+  in if cp < 128 then 1 else if cp < 2048 then 2 else if cp < 65536 then 3 else 4
+
+@pub(pkg)
+byteLength : String -> Int
+byteLength s = stringByteLength s
+
+@pub(pkg)
+slice : String -> Int -> Int -> String
+slice s from to = stringSlice s from to
+
+@pub(pkg)
+drop : String -> Int -> String
+drop s n = stringSlice s n (stringByteLength s)
+
+@pub(pkg)
+isEmpty : String -> Bool
+isEmpty s = stringByteLength s == 0
+
+-- The byte at `i`, as an `Int`.
+@pub(pkg)
+byteAt : String -> Int -> Int
+byteAt s i = stringByteAt s i
+
+@terminating
+indexedFrom : Array Char -> Int -> Int -> Vector (Int, Char) -> Vector (Int, Char)
+indexedFrom cs i at acc =
+  if i >= arrayLen cs
+    then acc
+    else let
+      c = arrayGetOr ' ' cs i
+    in indexedFrom cs (i + 1) (at + utf8Len c) (V.pushBack acc (at, c))
+
+-- The characters of `s`, each with the byte offset it starts at.
+@pub(pkg)
+indexed : String -> Array (Int, Char)
+indexed s = V.toArray (indexedFrom (stringToChars s) 0 0 V.empty)
+
+-- The entry `i` of `cs`, from `indexed`.
+@pub(pkg)
+at : Array (Int, Char) -> Int -> (Int, Char)
+at cs i = arrayGetOr (0, ' ') cs i
+
+-- The character `i` of `cs`, from `indexed`.
+@pub(pkg)
+charAt : Array (Int, Char) -> Int -> Char
+charAt cs i = snd (at cs i)
+
+-- Where the character `i` of `cs` starts, from `indexed`.
+@pub(pkg)
+offsetAt : Array (Int, Char) -> Int -> Int
+offsetAt cs i = fst (at cs i)
+
+-- Whether `s` has `needle` at byte `at`.
+@pub(pkg)
+hasAt : String -> String -> Int -> Bool
+hasAt needle s from =
+  let
+    n = stringByteLength needle
+  in from >= 0 and from + n <= stringByteLength s and stringSlice s from (from + n) == needle
+
+@pub(pkg)
+startsWith : String -> String -> Bool
+startsWith prefix s = hasAt prefix s 0
+
+@pub(pkg)
+endsWith : String -> String -> Bool
+endsWith suffix s = hasAt suffix s (stringByteLength s - stringByteLength suffix)
+
+-- The first `needle` at or after byte `from`, or `0 - 1`.
+@pub(pkg)
+find : String -> String -> Int -> Int
+find needle s from = stringIndexOf s needle from
+
+@pub(pkg)
+contains : String -> String -> Bool
+contains needle s = find needle s 0 >= 0
+
+@terminating
+splitFrom : String -> String -> Int -> Vector String -> Vector String
+splitFrom sep s from acc =
+  let
+    found = find sep s from
+  in if found < 0
+    then V.pushBack acc (drop s from)
+    else splitFrom sep s (found + stringByteLength sep) (V.pushBack acc (slice s from found))
+
+-- Rust's `str::split`: the pieces between each `sep`, an empty one included
+-- wherever two meet or at either end.
+@pub(pkg)
+split : String -> String -> Vector String
+split sep s = splitFrom sep s 0 V.empty
+
+-- Rust's `str::split_terminator`: `split`, without the empty piece after a
+-- final separator.
+@pub(pkg)
+splitTerminator : String -> String -> Vector String
+splitTerminator sep s =
+  let
+    pieces = split sep s
+  in if V.len pieces > 0 and V.getOr "x" pieces (V.len pieces - 1) == ""
+    then V.take pieces (V.len pieces - 1)
+    else pieces
+
+-- Rust's `str::lines`: split at `\n`, with a `\r` just before one taken off,
+-- and no empty line after a final `\n`.
+@pub(pkg)
+lines : String -> Vector String
+lines s =
+  let
+    pieces = splitTerminator "\n" s
+  in let
+    last = V.len pieces - 1
+  in let
+    ended = endsWith "\n" s
+  in V.map (\k ->
+    let
+      line = V.getOr "" pieces k
+    in if (k < last or ended) and endsWith "\r" line
+      then slice line 0 (stringByteLength line - 1)
+      else line) (V.range 0 (V.len pieces))
+
+@terminating
+endKept : (Char -> Bool) -> Array (Int, Char) -> Int -> Int
+endKept dropIt cs i =
+  if i < 0
+    then 0
+    else if dropIt (charAt cs i)
+      then endKept dropIt cs (i - 1)
+      else offsetAt cs i + utf8Len (charAt cs i)
+
+-- `s` without the characters from its end that `dropIt` says to.
+@pub(pkg)
+trimEndBy : (Char -> Bool) -> String -> String
+trimEndBy dropIt s = let cs = indexed s in slice s 0 (endKept dropIt cs (arrayLen cs - 1))
+
+@terminating
+startKept : (Char -> Bool) -> Array (Int, Char) -> Int -> Int -> Int
+startKept dropIt cs n i =
+  if i >= arrayLen cs
+    then n
+    else if dropIt (charAt cs i) then startKept dropIt cs n (i + 1) else offsetAt cs i
+
+-- `s` without the characters from its start that `dropIt` says to.
+@pub(pkg)
+trimStartBy : (Char -> Bool) -> String -> String
+trimStartBy dropIt s = drop s (startKept dropIt (indexed s) (stringByteLength s) 0)
+
+@terminating
+spacesEnd : String -> Int -> Int
+spacesEnd s i = if i > 0 and byteAt s (i - 1) == 32 then spacesEnd s (i - 1) else i
+
+-- Rust's `trim_end_matches(' ')`, bytewise since a space is one byte.
+@pub(pkg)
+trimEndSpaces : String -> String
+trimEndSpaces s = slice s 0 (spacesEnd s (stringByteLength s))
+
+@pub(pkg)
+trimEnd : String -> String
+trimEnd s = trimEndBy isWhitespace s
+
+@pub(pkg)
+trim : String -> String
+trim s = trimStartBy isWhitespace (trimEnd s)
+
+@pub(pkg)
+anyChar : (Char -> Bool) -> String -> Bool
+anyChar keep s = V.any (\p -> keep (snd p)) (V.fromArray (indexed s))
+
+-- The strings of `xs`, one after another.
+@pub(pkg)
+concatVector : Vector String -> String
+concatVector xs = concatAll (V.toList xs)
+
+@pub(pkg)
+spaces : Int -> String
+spaces n = if n <= 0 then "" else concatVector (V.replicate n " ")
+
+-- `xs` joined with `sep` between each.
+@pub(pkg)
+joinWith : String -> Vector String -> String
+joinWith sep xs =
+  concatVector (V.foldl (\acc x ->
+    if V.isEmpty acc then V.singleton x else V.pushBack (V.pushBack acc sep) x) V.empty xs)

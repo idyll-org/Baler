@@ -1,0 +1,50 @@
+-- Baler: wrapping, filling and indenting text for a terminal.
+--
+-- A port of Rust's `textwrap` crate, version 0.16.2, with its default
+-- features: widths from `UnicodeWidth`, word boundaries from
+-- `UnicodeLinebreak`, and optimal-fit wrapping. The tests hold it to the
+-- crate's answers for thousands of texts and options.
+--
+--   use Baler (wrap, fill, options)
+--
+--   wrap (options 18) "Memory safety without garbage collection."
+--     -- ["Memory safety", "without garbage", "collection."]
+
+@pub
+use Baler.Options (Options, options, LineEnding, lineEndingText, WordSeparator, WordSplitter, WrapAlgorithm, Penalties, defaultPenalties)
+
+@pub
+use Baler.Options (optionsWidth, optionsLineEnding, optionsInitialIndent, optionsSubsequentIndent, optionsBreakWords, optionsWrapAlgorithm, optionsWordSeparator, optionsWordSplitter)
+
+@pub
+use Baler.Options (withWidth, withLineEnding, withInitialIndent, withSubsequentIndent, withBreakWords, withWrapAlgorithm, withWordSeparator, withWordSplitter)
+
+@pub
+use Baler.Options.LineEnding.*
+
+@pub
+use Baler.Options.WordSeparator.*
+
+@pub
+use Baler.Options.WordSplitter.*
+
+@pub
+use Baler.Options.WrapAlgorithm.*
+
+@pub
+use Baler.Wrap (wrap, fill, fillInplace, unfill, refill, wrapColumns)
+
+@pub
+use Baler.Indentation (indent, dedent)
+
+@pub
+use Baler.Core (displayWidth, Word, mkWord, wordText, wordWhitespace, wordPenalty, wordWidth, wordFrom, breakApart, breakWords)
+
+@pub
+use Baler.Core (Fragment, mkFragment, fragmentWidth, whitespaceWidth, penaltyWidth, fragment)
+
+@pub
+use Baler.Words (findWords, splitPoints, splitWords)
+
+@pub
+use Baler.Algorithms (wrapFirstFit, wrapOptimalFit)

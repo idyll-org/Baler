@@ -1,0 +1,192 @@
+-- Building blocks: display width, words, and breaking a word that is too long.
+-- The crate's `src/core.rs`.
+--
+-- Copyright (c) 2016 Martin Geisler, and the Idyll port's authors. Licensed
+-- under the MIT license: see LICENSE and COPYRIGHT.
+
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use UnicodeWidth (charWidth)
+use Baler.Str (indexed, charAt, offsetAt, byteLength, slice, trimEndSpaces)
+
+@terminating
+csiEnd : Array (Int, Char) -> Int -> Int
+csiEnd cs k =
+  let
+    n = arrayLen cs
+  in if k >= n
+    then n
+    else let c = charCode (charAt cs k) in if c >= 64 and c <= 126 then k + 1 else csiEnd cs (k + 1)
+
+@terminating
+oscEnd : Array (Int, Char) -> Int -> Int -> Int
+oscEnd cs k last =
+  if k >= arrayLen cs
+    then arrayLen cs
+    else let
+      c = charCode (charAt cs k)
+    in if c == 7 or (c == 92 and last == 27) then k + 1 else oscEnd cs (k + 1) c
+
+-- Where the characters of a terminal escape sequence end, if the character
+-- at `i` of `cs` (from `indexed`) starts one; `0 - 1` if it does not.
+--
+-- `ESC [` runs to a final byte in `@`..`~`; `ESC ]` to a BEL or `ESC \`. Any
+-- other character after an `ESC` is skipped with it.
+@pub(pkg)
+skipAnsi : Array (Int, Char) -> Int -> Int
+skipAnsi cs i =
+  let
+    n = arrayLen cs
+  in if charCode (charAt cs i) != 27
+    then 0 - 1
+    else if i + 1 >= n
+      then n
+      else let
+        next = charCode (charAt cs (i + 1))
+      in if next == 91
+        then csiEnd cs (i + 2)
+        else if next == 93 then oscEnd cs (i + 2) 93 else i + 2
+
+-- The columns a character takes: its Unicode width, or none for a control
+-- character.
+@pub(pkg)
+charColumns : Char -> Int
+charColumns c =
+  case charWidth c of
+    Just w -> w
+    Nothing -> 0
+
+@terminating
+widthFrom : Array (Int, Char) -> Int -> Int -> Int
+widthFrom cs i w =
+  if i >= arrayLen cs
+    then w
+    else let
+      skip = skipAnsi cs i
+    in if skip >= 0
+      then widthFrom cs skip w
+      else widthFrom cs (i + 1) (w + charColumns (charAt cs i))
+
+-- The columns `text` takes in a terminal, not counting escape sequences such as
+-- colour codes.
+@pub
+displayWidth : String -> Int
+displayWidth text = widthFrom (indexed text) 0 0
+
+-- A piece of text to lay out: the word itself, the spaces after it, what to
+-- print if a line ends after it (a hyphen, say), and its width in columns.
+@pub
+record Word = {
+  word : String,
+  whitespace : String,
+  penalty : String,
+  width : Int
+  }
+
+-- A word from its parts.
+@pub
+mkWord : String -> String -> String -> Int -> Word
+mkWord word whitespace penalty width =
+  Word { word = word, whitespace = whitespace, penalty = penalty, width = width }
+
+-- The word itself.
+@pub
+wordText : Word -> String
+wordText w = w.word
+
+-- The whitespace after the word.
+@pub
+wordWhitespace : Word -> String
+wordWhitespace w = w.whitespace
+
+-- What is printed if a line ends after the word.
+@pub
+wordPenalty : Word -> String
+wordPenalty w = w.penalty
+
+-- The word's width in columns.
+@pub
+wordWidth : Word -> Int
+wordWidth w = w.width
+
+-- A word from `text`, trailing spaces going to its whitespace.
+@pub
+wordFrom : String -> Word
+wordFrom text =
+  let
+    trimmed = trimEndSpaces text
+  in mkWord trimmed (slice text (byteLength trimmed) (byteLength text)) "" (displayWidth trimmed)
+
+@terminating
+apart : Int -> Word -> Array (Int, Char) -> Int -> Int -> Int -> Vector Word -> Vector Word
+apart lineWidth w cs i offset width acc =
+  let
+    text = w.word
+  in if i >= arrayLen cs
+    then if offset < byteLength text
+      then V.pushBack acc (mkWord (slice text offset (byteLength text)) w.whitespace w.penalty width)
+      else acc
+    else let
+      skip = skipAnsi cs i
+    in if skip >= 0
+      then apart lineWidth w cs skip offset width acc
+      else let
+        here = offsetAt cs i
+      in let
+        cw = charColumns (charAt cs i)
+      in if width > 0 and width + cw > lineWidth
+        then apart lineWidth w cs (i + 1) here cw (V.pushBack acc (mkWord (slice text offset here) "" "" width))
+        else apart lineWidth w cs (i + 1) offset (width + cw) acc
+
+-- `w` in pieces no wider than `lineWidth`, where that can be done: a piece
+-- never splits a character, and holds at least one.
+@pub
+breakApart : Int -> Word -> Vector Word
+breakApart lineWidth w = apart lineWidth w (indexed w.word) 0 0 0 V.empty
+
+breakOne : Int -> Vector Word -> Word -> Vector Word
+breakOne lineWidth acc w =
+  if w.width > lineWidth then V.append acc (breakApart lineWidth w) else V.pushBack acc w
+
+-- `words`, with each wider than `lineWidth` broken apart.
+@pub
+breakWords : Int -> Vector Word -> Vector Word
+breakWords lineWidth words = V.foldl (breakOne lineWidth) V.empty words
+
+-- What the wrapping algorithms need to know of a piece of text, in columns: its
+-- width, the width of the space after it, and of what is printed if a line
+-- ends after it.
+@pub
+record Fragment = {
+  fragmentWidth : Float,
+  whitespaceWidth : Float,
+  penaltyWidth : Float
+  }
+
+-- A fragment from its widths.
+@pub
+mkFragment : Float -> Float -> Float -> Fragment
+mkFragment width whitespaceWidth penaltyWidth =
+  Fragment { fragmentWidth = width, whitespaceWidth = whitespaceWidth, penaltyWidth = penaltyWidth }
+
+-- A fragment's width, in columns.
+@pub
+fragmentWidth : Fragment -> Float
+fragmentWidth f = f.fragmentWidth
+
+-- The width of the whitespace after a fragment.
+@pub
+whitespaceWidth : Fragment -> Float
+whitespaceWidth f = f.whitespaceWidth
+
+-- The width of what is printed if a line ends after a fragment.
+@pub
+penaltyWidth : Fragment -> Float
+penaltyWidth f = f.penaltyWidth
+
+-- A word as a fragment. Whitespace is taken to be spaces, and the penalty a
+-- hyphen or nothing, so their widths are their lengths.
+@pub
+fragment : Word -> Fragment
+fragment w =
+  mkFragment (toFloat w.width) (toFloat (byteLength w.whitespace)) (toFloat (byteLength w.penalty))

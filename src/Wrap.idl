@@ -1,0 +1,322 @@
+-- Wrapping, filling, and their inverses: the crate's `src/wrap.rs`,
+-- `src/fill.rs`, `src/refill.rs` and `src/columns.rs`.
+--
+-- Copyright (c) 2016 Martin Geisler, and the Idyll port's authors. Licensed
+-- under the MIT license: see LICENSE and COPYRIGHT.
+
+use Std.Bool (not)
+use Std.Collections.Vector as V
+use Std.Collections.Vector (Vector)
+use Std.Tuple (fst, snd)
+use Baler.Str
+use Baler.Core (Word, wordFrom, wordText, wordWhitespace, wordPenalty, displayWidth, breakWords, fragment)
+use Baler.Words (findWords, splitWords)
+use Baler.Options
+use Baler.Options (Options, LineEnding, WordSeparator, WrapAlgorithm)
+use Baler.Algorithms (wrapFirstFit, wrapOptimalFit)
+
+saturatingSub : Int -> Int -> Int
+saturatingSub a b = if a > b then a - b else 0
+
+lineRanges : WrapAlgorithm -> Vector Word -> Vector Int -> Vector (Int, Int)
+lineRanges algorithm words widths =
+  let
+    fragments = V.map fragment words
+  in let
+    floats = V.map (\w -> toFloat w) widths
+  in case algorithm of
+    WrapAlgorithm.FirstFit -> wrapFirstFit fragments floats
+    WrapAlgorithm.OptimalFit penalties -> wrapOptimalFit fragments floats penalties
+
+wordAt : Vector Word -> Int -> Word
+wordAt words i = V.getOr (wordFrom "") words i
+
+wordBytes : Word -> Int
+wordBytes w = byteLength (wordText w) + byteLength (wordWhitespace w)
+
+@terminating
+emitLines
+   : String
+  -> Options
+  -> Vector Word
+  -> Vector (Int, Int)
+  -> Int
+  -> Int
+  -> Vector String
+  -> Vector String
+emitLines line opts words ranges k idx out =
+  if k >= V.len ranges
+    then out
+    else case V.getOr (0, 0) ranges k of
+      (from, to) ->
+        if from >= to
+          then emitLines line opts words ranges (k + 1) idx (V.pushBack out "")
+          else let
+            last = wordAt words (to - 1)
+          in let
+            len =
+              V.foldl (\acc j ->
+                acc + wordBytes (wordAt words j)) 0 (V.range from to) - byteLength (wordWhitespace last)
+          in let
+            initial = optionsInitialIndent opts
+          in let
+            subsequent = optionsSubsequentIndent opts
+          in let
+            ind =
+              if V.isEmpty out and not (isEmpty initial)
+                then initial
+                else if not (V.isEmpty out) and not (isEmpty subsequent) then subsequent else ""
+          in let
+            text = ind ++ slice line idx (idx + len) ++ wordPenalty last
+          in emitLines line opts words ranges (k + 1) (idx + len + byteLength (wordWhitespace last)) (V.pushBack out text)
+
+-- One line of input, wrapped, onto the end of `lines`. The first line of all
+-- gets the initial indent, and every other the subsequent one.
+wrapSlow : String -> Options -> Vector String -> Vector String
+wrapSlow line opts lines =
+  let
+    initial = optionsInitialIndent opts
+  in let
+    initialWidth = saturatingSub (optionsWidth opts) (displayWidth initial)
+  in let
+    subsequentWidth =
+      saturatingSub (optionsWidth opts) (displayWidth (optionsSubsequentIndent opts))
+  in let
+    split = splitWords (optionsWordSplitter opts) (findWords (optionsWordSeparator opts) line)
+  in let -- Without a first empty word, the first word would always go on the
+  -- first line; but it was broken for the subsequent width, which may
+  -- not suit the first.
+    words =
+      if optionsBreakWords opts
+        then let
+          broken = breakWords subsequentWidth split
+        in if isEmpty initial then broken else V.pushFront broken (wordFrom "")
+        else split
+  in let
+    ranges =
+      lineRanges (optionsWrapAlgorithm opts) words (V.fromList #[initialWidth, subsequentWidth])
+  in emitLines line opts words ranges 0 0 lines
+
+wrapLine : Options -> Vector String -> String -> Vector String
+wrapLine opts lines line =
+  let
+    ind = if V.isEmpty lines then optionsInitialIndent opts else optionsSubsequentIndent opts
+  in if byteLength line < optionsWidth opts and isEmpty ind
+    then V.pushBack lines (trimEndSpaces line)
+    else wrapSlow line opts lines
+
+-- `text` as lines no wider than the options' width in columns, where the
+-- words allow. Line endings in `text` are kept as line breaks.
+@pub
+wrap : Options -> String -> Vector String
+wrap opts text =
+  V.foldl (wrapLine opts) V.empty (split (lineEndingText (optionsLineEnding opts)) text)
+
+-- `wrap`, joined up with the options' line ending.
+@pub
+fill : Options -> String -> String
+fill opts text =
+  if byteLength text < optionsWidth opts and not (contains "\n" text) and isEmpty (optionsInitialIndent opts)
+    then trimEndSpaces text
+    else joinWith (lineEndingText (optionsLineEnding opts)) (wrap opts text)
+
+@terminating
+inplaceFrom : Vector Word -> Vector (Int, Int) -> Int -> Int -> Vector Int -> Vector Int
+inplaceFrom words ranges k lineOffset idxs =
+  if k >= V.len ranges - 1
+    then idxs
+    else case V.getOr (0, 0) ranges k of
+      (from, to) ->
+        let
+          lineLen = V.foldl (\a j -> a + wordBytes (wordAt words j)) 0 (V.range from to)
+        in inplaceFrom words ranges (k + 1) (lineOffset + lineLen) (V.pushBack idxs (lineOffset + lineLen - 1))
+
+inplaceIndices : Int -> (Int, Vector Int) -> String -> (Int, Vector Int)
+inplaceIndices width acc line =
+  case acc of
+    (offset, indices) ->
+      let
+        words = findWords WordSeparator.AsciiSpace line
+      in let
+        ranges = wrapFirstFit (V.map fragment words) (V.singleton (toFloat width))
+      in (offset + byteLength line + 1, inplaceFrom words ranges 0 offset indices)
+
+@terminating
+rebuild : String -> Vector Int -> Int -> Int -> Vector String -> Vector String
+rebuild text indices k from pieces =
+  if k >= V.len indices
+    then V.pushBack pieces (drop text from)
+    else let
+      found = V.getOr 0 indices k
+    in rebuild text indices (k + 1) (found + 1) (V.pushBack (V.pushBack pieces (slice text from found)) "\n")
+
+-- `text` filled to `width` columns by turning spaces into line breaks, so
+-- that it keeps its length in bytes. Only ASCII spaces separate words, and
+-- the lines are filled greedily.
+@pub
+fillInplace : Int -> String -> String
+fillInplace width text =
+  let
+    indices = snd (V.foldl (inplaceIndices width) (0, V.empty) (split "\n" text))
+  in concatVector (rebuild text indices 0 0 V.empty)
+
+-- --- unfilling --------------------------------------------------------------------------
+
+-- What `unfill` treats as part of an indent.
+isPrefixChar : Char -> Bool
+isPrefixChar c =
+  let
+    cp = charCode c
+  in cp == 32 or cp == 45 or cp == 43 or cp == 42 or cp == 62 or cp == 35 or cp == 47
+
+@terminating
+nonEmptyFrom : String -> Vector (String, Maybe LineEnding) -> Vector (String, Maybe LineEnding)
+nonEmptyFrom rest acc =
+  let
+    lf = find "\n" rest 0
+  in if lf < 0
+    then if isEmpty rest then acc else V.pushBack acc (rest, Nothing)
+    else if lf == 0 or (lf == 1 and byteAt rest 0 == 13)
+      then nonEmptyFrom (drop rest (lf + 1)) acc
+      else if byteAt rest (lf - 1) == 13
+        then nonEmptyFrom (drop rest (lf + 1)) (V.pushBack acc (slice rest 0 (lf - 1), Just LineEnding.CRLF))
+        else nonEmptyFrom (drop rest (lf + 1)) (V.pushBack acc (slice rest 0 lf, Just LineEnding.LF))
+
+-- The crate's `NonEmptyLines`: lines with their endings, skipping empty ones.
+nonEmptyLines : String -> Vector (String, Maybe LineEnding)
+nonEmptyLines text = nonEmptyFrom text V.empty
+
+@terminating
+sharedFrom : String -> String -> Array (Int, Char) -> Array (Int, Char) -> Int -> String
+sharedFrom prefix current a b i =
+  if i >= arrayLen a or i >= arrayLen b
+    then current
+    else if charAt a i != charAt b i
+      then slice prefix 0 (offsetAt a i)
+      else sharedFrom prefix current a b (i + 1)
+
+-- The longest prefix of `prefix` that `line`'s prefix agrees with, or the
+-- shorter of the two.
+commonIndent : String -> String -> String
+commonIndent prefix current =
+  let
+    shared = sharedFrom prefix current (indexed prefix) (indexed current) 0
+  in if byteLength prefix < byteLength shared then prefix else shared
+
+-- The widest line, and the indents of the first line and of the others.
+foundIndents : Vector String -> (Int, String, String) -> Int -> (Int, String, String)
+foundIndents ls acc k =
+  case acc of
+    (width, initial, subsequent) ->
+      let
+        line = V.getOr "" ls k
+      in let
+        rest = trimStartBy isPrefixChar line
+      in let
+        prefix = slice line 0 (byteLength line - byteLength rest)
+      in let
+        width2 = if displayWidth line > width then displayWidth line else width
+      in if k == 0
+        then (width2, prefix, subsequent)
+        else if k == 1
+          then (width2, initial, prefix)
+          else (width2, initial, commonIndent prefix subsequent)
+
+detectEnding : Maybe LineEnding -> (String, Maybe LineEnding) -> Maybe LineEnding
+detectEnding d p =
+  case (d, snd p) of
+    (Nothing, Just e) -> Just e
+    (Just LineEnding.CRLF, Just LineEnding.LF) -> Just LineEnding.LF
+    _ -> d
+
+-- `text` joined back into one line, and the options that would fill it as it
+-- was: the widest line's width, the indents of the first and the other lines,
+-- and the line ending. The inverse of `fill`, as near as can be.
+@pub
+unfill : String -> (String, Options)
+unfill text =
+  let
+    ls = lines text
+  in case V.foldl (foundIndents ls) (0, "", "") (V.range 0 (V.len ls)) of
+    (width, initial, subsequent) ->
+      let
+        pieces = nonEmptyLines text
+      in let
+        body =
+          V.map (\k ->
+            let
+              line = fst (V.getOr ("", Nothing) pieces k)
+            in if k == 0
+              then drop line (byteLength initial)
+              else " " ++ drop line (byteLength subsequent)) (V.range 0 (V.len pieces))
+      in let
+        detected = V.foldl detectEnding Nothing pieces
+      in let
+        ending =
+          case detected of
+            Just e -> if endsWith (lineEndingText e) text then lineEndingText e else ""
+            Nothing -> ""
+      in let
+        unfilled = concatVector (V.pushBack body ending)
+      in let
+        lineEnding =
+          case detected of
+            Just e -> e
+            Nothing -> LineEnding.LF
+      in let
+        base = options width
+      in (unfilled, withLineEnding lineEnding (withSubsequentIndent subsequent (withInitialIndent initial base)))
+
+-- `filledText` filled again with `opts`, keeping the indents it had.
+@pub
+refill : Options -> String -> String
+refill opts filledText =
+  let
+    unfilled = unfill filledText
+  in let
+    text = fst unfilled
+  in let
+    found = snd unfilled
+  in let
+    ending = lineEndingText (optionsLineEnding found)
+  in let
+    stripped = endsWith ending text
+  in let
+    body = if stripped then slice text 0 (byteLength text - byteLength ending) else text
+  in let
+    indented =
+      withSubsequentIndent (optionsSubsequentIndent found) (withInitialIndent (optionsInitialIndent found) opts)
+  in let
+    refilled = fill indented body
+  in if stripped then refilled ++ lineEndingText (optionsLineEnding opts) else refilled
+
+-- --- columns --------------------------------------------------------------------------
+
+-- `text` wrapped into `columns` side-by-side columns, filling the options'
+-- width in all, with `leftGap` before the first, `middleGap` between each
+-- and `rightGap` after the last.
+@pub
+wrapColumns : Int -> Options -> String -> String -> String -> String -> Vector String
+wrapColumns columns opts leftGap middleGap rightGap text =
+  let
+    inner =
+      saturatingSub (saturatingSub (saturatingSub (optionsWidth opts) (displayWidth leftGap)) (displayWidth rightGap)) (displayWidth middleGap * (columns - 1))
+  in let
+    columnWidth = if inner / columns > 1 then inner / columns else 1
+  in let
+    lastPadding = spaces (inner % columnWidth)
+  in let
+    wrapped = wrap (withWidth columnWidth opts) text
+  in let
+    perColumn = V.len wrapped / columns + (if V.len wrapped % columns > 0 then 1 else 0)
+  in V.map (\lineNo ->
+    let
+      cells =
+        V.map (\col ->
+          let
+            cell =
+              case V.get wrapped (lineNo + col * perColumn) of
+                Just s -> s ++ spaces (columnWidth - displayWidth s)
+                Nothing -> spaces columnWidth
+          in cell ++ (if col == columns - 1 then lastPadding else middleGap)) (V.range 0 columns)
+    in leftGap ++ concatVector cells ++ rightGap) (V.range 0 perColumn)

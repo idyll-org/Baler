@@ -1,0 +1,199 @@
+-- How to wrap: the crate's `Options`, and the choices it holds.
+--
+-- Copyright (c) 2016 Martin Geisler, and the Idyll port's authors. Licensed
+-- under the MIT license: see LICENSE and COPYRIGHT.
+
+use Std.Collections.Vector (Vector)
+use Baler.Core (Word)
+
+-- Which line ending to split input at and join output with.
+@derive(PartialEq, Debug)
+@pub
+data LineEnding = LF | CRLF
+
+@pub
+lineEndingText : LineEnding -> String
+lineEndingText LineEnding.LF = "\n"
+lineEndingText LineEnding.CRLF = "\r\n"
+
+-- How to find the words in a line.
+@pub
+data WordSeparator
+  -- Words end at ASCII spaces, and only there.
+  = AsciiSpace
+  -- Words end where UAX #14 allows a line to break: after spaces, and between
+  -- ideographs, say. Breaks at a hyphen are left to the `WordSplitter`.
+    | UnicodeBreakProperties
+  -- Words are what this function says they are. They must cover the line, in
+  -- order.
+    | CustomSeparator (String
+    -> Vector Word)
+
+-- How to find places inside a word where it may be split across lines.
+@pub
+data WordSplitter
+  -- Nowhere.
+  = NoHyphenation
+  -- After a hyphen with letters or digits on both sides.
+    | HyphenSplitter
+  -- At the byte offsets this function gives.
+    | CustomSplitter (String
+    -> Vector Int)
+
+-- The costs the optimal-fit algorithm weighs, in the crate's units.
+@pub
+record Penalties = {
+  -- Added for every line.
+  nlinePenalty : Int,
+  -- Per column a line runs over its width.
+  overflowPenalty : Int,
+  -- A last line holding one short word, shorter than the width divided by
+  -- this, costs `shortLastLinePenalty`.
+  shortLastLineFraction : Int,
+  shortLastLinePenalty : Int,
+  -- Added for a line that ends in a hyphen the splitter put there.
+  hyphenPenalty : Int
+  }
+
+@pub
+defaultPenalties : Penalties
+defaultPenalties =
+  Penalties {
+    nlinePenalty = 1000,
+    overflowPenalty = 50 * 50,
+    shortLastLineFraction = 4,
+    shortLastLinePenalty = 25,
+    hyphenPenalty = 25
+    }
+
+-- How to choose where lines end.
+@pub
+data WrapAlgorithm
+  -- Fill each line as far as it will go.
+  = FirstFit
+  -- Choose the breaks that balance the lines best, by the penalties given.
+    | OptimalFit Penalties
+
+@pub
+record Options = {
+  -- The widest a line may be, in columns, indents included.
+  width : Int,
+  lineEnding : LineEnding,
+  -- Put before the first line.
+  initialIndent : String,
+  -- Put before every other line.
+  subsequentIndent : String,
+  -- Whether a word wider than a line is broken up, rather than left to run
+  -- over.
+  breakWords : Bool,
+  wrapAlgorithm : WrapAlgorithm,
+  wordSeparator : WordSeparator,
+  wordSplitter : WordSplitter
+  }
+
+-- The crate's defaults, for lines `width` columns wide: `LF`, no indents,
+-- long words broken, optimal fit, Unicode word separation and hyphen
+-- splitting. Change a field with `{ options 40 | breakWords = False }`.
+@pub
+options : Int -> Options
+options width =
+  Options {
+    width = width,
+    lineEnding = LineEnding.LF,
+    initialIndent = "",
+    subsequentIndent = "",
+    breakWords = True,
+    wrapAlgorithm = WrapAlgorithm.OptimalFit defaultPenalties,
+    wordSeparator = WordSeparator.UnicodeBreakProperties,
+    wordSplitter = WordSplitter.HyphenSplitter
+    }
+
+-- The widest a line may be, in columns, indents included.
+@pub
+optionsWidth : Options -> Int
+optionsWidth o = Options.width o
+
+-- The line ending to split input at and join output with.
+@pub
+optionsLineEnding : Options -> LineEnding
+optionsLineEnding o = o.lineEnding
+
+-- What is put before the first line.
+@pub
+optionsInitialIndent : Options -> String
+optionsInitialIndent o = o.initialIndent
+
+-- What is put before every other line.
+@pub
+optionsSubsequentIndent : Options -> String
+optionsSubsequentIndent o = o.subsequentIndent
+
+-- Whether a word wider than a line is broken up.
+@pub
+optionsBreakWords : Options -> Bool
+optionsBreakWords o = o.breakWords
+
+-- How the line ends are chosen.
+@pub
+optionsWrapAlgorithm : Options -> WrapAlgorithm
+optionsWrapAlgorithm o = o.wrapAlgorithm
+
+-- How the words in a line are found.
+@pub
+optionsWordSeparator : Options -> WordSeparator
+optionsWordSeparator o = o.wordSeparator
+
+-- How a word may be split across lines.
+@pub
+optionsWordSplitter : Options -> WordSplitter
+optionsWordSplitter o = o.wordSplitter
+
+-- The options with another width.
+@pub
+withWidth : Int -> Options -> Options
+withWidth x o =
+  Options {
+    width = x,
+    lineEnding = o.lineEnding,
+    initialIndent = o.initialIndent,
+    subsequentIndent = o.subsequentIndent,
+    breakWords = o.breakWords,
+    wrapAlgorithm = o.wrapAlgorithm,
+    wordSeparator = o.wordSeparator,
+    wordSplitter = o.wordSplitter
+    }
+
+-- The options with another line ending.
+@pub
+withLineEnding : LineEnding -> Options -> Options
+withLineEnding x o = { o | lineEnding = x }
+
+-- The options with another indent for the first line.
+@pub
+withInitialIndent : String -> Options -> Options
+withInitialIndent x o = { o | initialIndent = x }
+
+-- The options with another indent for every other line.
+@pub
+withSubsequentIndent : String -> Options -> Options
+withSubsequentIndent x o = { o | subsequentIndent = x }
+
+-- The options, breaking long words or not.
+@pub
+withBreakWords : Bool -> Options -> Options
+withBreakWords x o = { o | breakWords = x }
+
+-- The options with another wrapping algorithm.
+@pub
+withWrapAlgorithm : WrapAlgorithm -> Options -> Options
+withWrapAlgorithm x o = { o | wrapAlgorithm = x }
+
+-- The options with another way of finding words.
+@pub
+withWordSeparator : WordSeparator -> Options -> Options
+withWordSeparator x o = { o | wordSeparator = x }
+
+-- The options with another way of splitting words.
+@pub
+withWordSplitter : WordSplitter -> Options -> Options
+withWordSplitter x o = { o | wordSplitter = x }

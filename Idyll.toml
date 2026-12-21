@@ -1,0 +1,7 @@
+[package]
+name = "Baler"
+version = "0.2.2"
+
+[dependencies]
+UnicodeWidth = { git = "https://github.com/idyll-org/UnicodeWidth", branch = "main" }
+UnicodeLinebreak = { git = "https://github.com/idyll-org/UnicodeLinebreak", branch = "main" }

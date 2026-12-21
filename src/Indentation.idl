@@ -1,0 +1,79 @@
+-- Adding and removing indentation: the crate's `src/indentation.rs`.
+--
+-- Copyright (c) 2016 Martin Geisler, and the Idyll port's authors. Licensed
+-- under the MIT license: see LICENSE and COPYRIGHT.
+
+use Std.Bool (not)
+use Std.Collections.Vector as V
+use Std.Tuple (fst, snd)
+use Baler.Str
+
+-- `s` with `prefix` put before each line. A line that is only whitespace
+-- gets the prefix without its trailing whitespace, so that no line ends in
+-- spaces it did not have.
+@pub
+indent : String -> String -> String
+indent prefix s =
+  let
+    trimmedPrefix = trimEnd prefix
+  in let
+    prefixed = \line -> (if isEmpty (trim line) then trimmedPrefix else prefix) ++ line
+  in let
+    body = joinWith "\n" (V.map prefixed (splitTerminator "\n" s))
+  in if endsWith "\n" s then body ++ "\n" else body
+
+-- The whitespace `line` starts with, if it has anything else.
+leading : String -> Maybe String
+leading line =
+  let
+    rest = trimStartBy isWhitespace line
+  in if isEmpty rest then Nothing else Just (slice line 0 (byteLength line - byteLength rest))
+
+@terminating
+agreeing : Array (Int, Char) -> Array (Int, Char) -> Int -> Int -> Int
+agreeing a b n i =
+  if i >= arrayLen a or i >= arrayLen b
+    then n
+    else if charAt a i != charAt b i then offsetAt a i else agreeing a b n (i + 1)
+
+-- How much of `prefix` agrees with the start of `line`, if that is less than
+-- all of it and `line` goes on past the disagreement.
+shorten : String -> String -> String
+shorten prefix line =
+  let
+    agreed = agreeing (indexed line) (indexed prefix) (byteLength line) 0
+  in if agreed < byteLength line and agreed < byteLength prefix then slice line 0 agreed else prefix
+
+hasText : String -> Bool
+hasText line = anyChar (\c -> not (isWhitespace c)) line
+
+@terminating
+firstLeading : Std.Collections.Vector.Vector String -> Int -> (Int, String)
+firstLeading ls k =
+  if k >= V.len ls
+    then (k, "")
+    else case leading (V.getOr "" ls k) of
+      Just p -> (k + 1, p)
+      Nothing -> firstLeading ls (k + 1)
+
+-- `s` with the whitespace that all its lines start with taken off. Lines of
+-- nothing but whitespace become empty.
+@pub
+dedent : String -> String
+dedent s =
+  let
+    ls = lines s
+  in let
+    prefix =
+      case firstLeading ls 0 of
+        (from, first) ->
+          V.foldl (\p k -> shorten p (V.getOr "" ls k)) first (V.range from (V.len ls))
+  in let
+    out =
+      V.map (\line ->
+        if startsWith prefix line and hasText line then drop line (byteLength prefix) else "") ls
+  in let
+    body = concatVector (V.map (\l -> l ++ "\n") out)
+  in if endsWith "\n" body and not (endsWith "\n" s)
+    then slice body 0 (byteLength body - 1)
+    else body
