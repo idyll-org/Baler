@@ -76,12 +76,7 @@ displayWidth text = widthFrom (indexed text) 0 0
 -- A piece of text to lay out: the word itself, the spaces after it, what to
 -- print if a line ends after it (a hyphen, say), and its width in columns.
 @pub
-record Word = {
-  word : String,
-  whitespace : String,
-  penalty : String,
-  width : Int
-  }
+record Word = { word : String, whitespace : String, penalty : String, width : Int }
 
 -- A word from its parts.
 @pub
@@ -157,11 +152,7 @@ breakWords lineWidth words = V.foldl (breakOne lineWidth) V.empty words
 -- width, the width of the space after it, and of what is printed if a line
 -- ends after it.
 @pub
-record Fragment = {
-  fragmentWidth : Float,
-  whitespaceWidth : Float,
-  penaltyWidth : Float
-  }
+record Fragment = { fragmentWidth : Float, whitespaceWidth : Float, penaltyWidth : Float }
 
 -- A fragment from its widths.
 @pub

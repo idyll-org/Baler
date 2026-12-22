@@ -50,7 +50,7 @@ otherPenalties =
     shortLastLineFraction = 3,
     shortLastLinePenalty = 10,
     hyphenPenalty = 50
-    }
+  }
 
 -- A setting at `i`, as options, and where it ends.
 setting : String -> Int -> (Options, Int)

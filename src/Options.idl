@@ -23,11 +23,10 @@ data WordSeparator
   = AsciiSpace
   -- Words end where UAX #14 allows a line to break: after spaces, and between
   -- ideographs, say. Breaks at a hyphen are left to the `WordSplitter`.
-    | UnicodeBreakProperties
+  | UnicodeBreakProperties
   -- Words are what this function says they are. They must cover the line, in
   -- order.
-    | CustomSeparator (String
-    -> Vector Word)
+  | CustomSeparator (String -> Vector Word)
 
 -- How to find places inside a word where it may be split across lines.
 @pub
@@ -35,10 +34,9 @@ data WordSplitter
   -- Nowhere.
   = NoHyphenation
   -- After a hyphen with letters or digits on both sides.
-    | HyphenSplitter
+  | HyphenSplitter
   -- At the byte offsets this function gives.
-    | CustomSplitter (String
-    -> Vector Int)
+  | CustomSplitter (String -> Vector Int)
 
 -- The costs the optimal-fit algorithm weighs, in the crate's units.
 @pub
@@ -53,7 +51,7 @@ record Penalties = {
   shortLastLinePenalty : Int,
   -- Added for a line that ends in a hyphen the splitter put there.
   hyphenPenalty : Int
-  }
+}
 
 @pub
 defaultPenalties : Penalties
@@ -64,7 +62,7 @@ defaultPenalties =
     shortLastLineFraction = 4,
     shortLastLinePenalty = 25,
     hyphenPenalty = 25
-    }
+  }
 
 -- How to choose where lines end.
 @pub
@@ -72,7 +70,7 @@ data WrapAlgorithm
   -- Fill each line as far as it will go.
   = FirstFit
   -- Choose the breaks that balance the lines best, by the penalties given.
-    | OptimalFit Penalties
+  | OptimalFit Penalties
 
 @pub
 record Options = {
@@ -89,7 +87,7 @@ record Options = {
   wrapAlgorithm : WrapAlgorithm,
   wordSeparator : WordSeparator,
   wordSplitter : WordSplitter
-  }
+}
 
 -- The crate's defaults, for lines `width` columns wide: `LF`, no indents,
 -- long words broken, optimal fit, Unicode word separation and hyphen
@@ -106,7 +104,7 @@ options width =
     wrapAlgorithm = WrapAlgorithm.OptimalFit defaultPenalties,
     wordSeparator = WordSeparator.UnicodeBreakProperties,
     wordSplitter = WordSplitter.HyphenSplitter
-    }
+  }
 
 -- The widest a line may be, in columns, indents included.
 @pub
@@ -161,7 +159,7 @@ withWidth x o =
     wrapAlgorithm = o.wrapAlgorithm,
     wordSeparator = o.wordSeparator,
     wordSplitter = o.wordSplitter
-    }
+  }
 
 -- The options with another line ending.
 @pub
