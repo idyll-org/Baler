@@ -99,9 +99,7 @@ scanRows matrix stack lastRow cc r2 best bestRow =
 -- Interpolate: each even column's minimum lies between its neighbours'.
 @terminating
 evenColumns
-   : (Int
-  -> Int
-  -> Float)
+   : (Int -> Int -> Float)
   -> Vector Int
   -> Vector Int
   -> Int
@@ -147,10 +145,7 @@ smawkInner matrix rows cols minima =
 -- One step of the online search, from `finished` on.
 @terminating
 onlineLoop
-   : (Vector (Int, Float)
-  -> Int
-  -> Int
-  -> Float)
+   : (Vector (Int, Float) -> Int -> Int -> Float)
   -> Int
   -> Int
   -> Int
