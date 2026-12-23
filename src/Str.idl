@@ -22,10 +22,10 @@ codePoint s i = pair s i * 4096 + pair s (i + 2)
 
 @terminating
 inRanges : String -> Int -> Int -> Int -> Bool
-inRanges table cp lo hi =
-  if lo >= hi
-    then False
-    else let
+inRanges table cp lo hi
+  | lo >= hi = False
+  | otherwise =
+    let
       mid = (lo + hi) / 2
     in let
       at = mid * 8
@@ -92,12 +92,10 @@ byteAt s i = stringByteAt s i
 
 @terminating
 indexedFrom : Array Char -> Int -> Int -> Vector (Int, Char) -> Vector (Int, Char)
-indexedFrom cs i at acc =
-  if i >= arrayLen cs
-    then acc
-    else let
-      c = arrayGetOr ' ' cs i
-    in indexedFrom cs (i + 1) (at + utf8Len c) (V.pushBack acc (at, c))
+indexedFrom cs i at acc
+  | i >= arrayLen cs = acc
+  | otherwise =
+    let c = arrayGetOr ' ' cs i in indexedFrom cs (i + 1) (at + utf8Len c) (V.pushBack acc (at, c))
 
 -- The characters of `s`, each with the byte offset it starts at.
 @pub(pkg)
@@ -190,12 +188,10 @@ lines s =
 
 @terminating
 endKept : (Char -> Bool) -> Array (Int, Char) -> Int -> Int
-endKept dropIt cs i =
-  if i < 0
-    then 0
-    else if dropIt (charAt cs i)
-      then endKept dropIt cs (i - 1)
-      else offsetAt cs i + utf8Len (charAt cs i)
+endKept dropIt cs i
+  | i < 0 = 0
+  | dropIt (charAt cs i) = endKept dropIt cs (i - 1)
+  | otherwise = offsetAt cs i + utf8Len (charAt cs i)
 
 -- `s` without the characters from its end that `dropIt` says to.
 @pub(pkg)
@@ -204,10 +200,10 @@ trimEndBy dropIt s = let cs = indexed s in slice s 0 (endKept dropIt cs (arrayLe
 
 @terminating
 startKept : (Char -> Bool) -> Array (Int, Char) -> Int -> Int -> Int
-startKept dropIt cs n i =
-  if i >= arrayLen cs
-    then n
-    else if dropIt (charAt cs i) then startKept dropIt cs n (i + 1) else offsetAt cs i
+startKept dropIt cs n i
+  | i >= arrayLen cs = n
+  | dropIt (charAt cs i) = startKept dropIt cs n (i + 1)
+  | otherwise = offsetAt cs i
 
 -- `s` without the characters from its start that `dropIt` says to.
 @pub(pkg)
@@ -216,7 +212,9 @@ trimStartBy dropIt s = drop s (startKept dropIt (indexed s) (stringByteLength s)
 
 @terminating
 spacesEnd : String -> Int -> Int
-spacesEnd s i = if i > 0 and byteAt s (i - 1) == 32 then spacesEnd s (i - 1) else i
+spacesEnd s i
+  | i > 0 and byteAt s (i - 1) == 32 = spacesEnd s (i - 1)
+  | otherwise = i
 
 -- Rust's `trim_end_matches(' ')`, bytewise since a space is one byte.
 @pub(pkg)
@@ -242,7 +240,9 @@ concatVector xs = concatAll (V.toList xs)
 
 @pub(pkg)
 spaces : Int -> String
-spaces n = if n <= 0 then "" else concatVector (V.replicate n " ")
+spaces n
+  | n <= 0 = ""
+  | otherwise = concatVector (V.replicate n " ")
 
 -- `xs` joined with `sep` between each.
 @pub(pkg)

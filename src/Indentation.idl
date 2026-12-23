@@ -31,10 +31,10 @@ leading line =
 
 @terminating
 agreeing : Array (Int, Char) -> Array (Int, Char) -> Int -> Int -> Int
-agreeing a b n i =
-  if i >= arrayLen a or i >= arrayLen b
-    then n
-    else if charAt a i != charAt b i then offsetAt a i else agreeing a b n (i + 1)
+agreeing a b n i
+  | i >= arrayLen a or i >= arrayLen b = n
+  | charAt a i != charAt b i = offsetAt a i
+  | otherwise = agreeing a b n (i + 1)
 
 -- How much of `prefix` agrees with the start of `line`, if that is less than
 -- all of it and `line` goes on past the disagreement.
@@ -49,10 +49,10 @@ hasText line = anyChar (\c -> not (isWhitespace c)) line
 
 @terminating
 firstLeading : Std.Collections.Vector.Vector String -> Int -> (Int, String)
-firstLeading ls k =
-  if k >= V.len ls
-    then (k, "")
-    else case leading (V.getOr "" ls k) of
+firstLeading ls k
+  | k >= V.len ls = (k, "")
+  | otherwise =
+    case leading (V.getOr "" ls k) of
       Just p -> (k + 1, p)
       Nothing -> firstLeading ls (k + 1)
 

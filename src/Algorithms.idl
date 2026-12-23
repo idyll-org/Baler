@@ -153,10 +153,10 @@ onlineLoop
   -> Vector (Int, Float)
   -> Vector Int
   -> Vector (Int, Float)
-onlineLoop matrix size finished base tentative result minima =
-  if finished >= size - 1
-    then result
-    else let
+onlineLoop matrix size finished base tentative result minima
+  | finished >= size - 1 = result
+  | otherwise =
+    let
       m = \a b -> matrix result a b
     in let
       i = finished + 1
@@ -198,8 +198,9 @@ onlineColumnMinima matrix size =
 
 @terminating
 lineNumberFrom : Vector (Int, Float) -> Int -> Int -> Int
-lineNumberFrom found k n =
-  if k == 0 then n else lineNumberFrom found (fst (V.getOr (0, 0.0) found k)) (n + 1)
+lineNumberFrom found k n
+  | k == 0 = n
+  | otherwise = lineNumberFrom found (fst (V.getOr (0, 0.0) found k)) (n + 1)
 
 -- The line each fragment starts, by the minima found so far: the crate's
 -- `LineNumbers`, without the cache.
