@@ -16,7 +16,9 @@ use Baler.Options (Options, LineEnding, WordSeparator, WrapAlgorithm)
 use Baler.Algorithms (wrapFirstFit, wrapOptimalFit)
 
 saturatingSub : Int -> Int -> Int
-saturatingSub a b = if a > b then a - b else 0
+saturatingSub a b
+  | a > b = a - b
+  | otherwise = 0
 
 lineRanges : WrapAlgorithm -> Vector Word -> Vector Int -> Vector (Int, Int)
 lineRanges algorithm words widths =
@@ -44,10 +46,10 @@ emitLines
   -> Int
   -> Vector String
   -> Vector String
-emitLines line opts words ranges k idx out =
-  if k >= V.len ranges
-    then out
-    else case V.getOr (0, 0) ranges k of
+emitLines line opts words ranges k idx out
+  | k >= V.len ranges = out
+  | otherwise =
+    case V.getOr (0, 0) ranges k of
       (from, to) ->
         if from >= to
           then emitLines line opts words ranges (k + 1) idx (V.pushBack out "")
@@ -115,17 +117,17 @@ wrap opts text =
 -- `wrap`, joined up with the options' line ending.
 @pub
 fill : Options -> String -> String
-fill opts text =
-  if byteLength text < optionsWidth opts and not (contains "\n" text) and isEmpty (optionsInitialIndent opts)
-    then trimEndSpaces text
-    else joinWith (lineEndingText (optionsLineEnding opts)) (wrap opts text)
+fill opts text
+  | byteLength text < optionsWidth opts and not (contains "\n" text) and isEmpty (optionsInitialIndent opts) =
+    trimEndSpaces text
+  | otherwise = joinWith (lineEndingText (optionsLineEnding opts)) (wrap opts text)
 
 @terminating
 inplaceFrom : Vector Word -> Vector (Int, Int) -> Int -> Int -> Vector Int -> Vector Int
-inplaceFrom words ranges k lineOffset idxs =
-  if k >= V.len ranges - 1
-    then idxs
-    else case V.getOr (0, 0) ranges k of
+inplaceFrom words ranges k lineOffset idxs
+  | k >= V.len ranges - 1 = idxs
+  | otherwise =
+    case V.getOr (0, 0) ranges k of
       (from, to) ->
         let
           lineLen = V.foldl (\a j -> a + wordBytes (wordAt words j)) 0 (V.range from to)
@@ -143,10 +145,10 @@ inplaceIndices width acc line =
 
 @terminating
 rebuild : String -> Vector Int -> Int -> Int -> Vector String -> Vector String
-rebuild text indices k from pieces =
-  if k >= V.len indices
-    then V.pushBack pieces (drop text from)
-    else let
+rebuild text indices k from pieces
+  | k >= V.len indices = V.pushBack pieces (drop text from)
+  | otherwise =
+    let
       found = V.getOr 0 indices k
     in rebuild text indices (k + 1) (found + 1) (V.pushBack (V.pushBack pieces (slice text from found)) "\n")
 
@@ -188,12 +190,10 @@ nonEmptyLines text = nonEmptyFrom text V.empty
 
 @terminating
 sharedFrom : String -> String -> Array (Int, Char) -> Array (Int, Char) -> Int -> String
-sharedFrom prefix current a b i =
-  if i >= arrayLen a or i >= arrayLen b
-    then current
-    else if charAt a i != charAt b i
-      then slice prefix 0 (offsetAt a i)
-      else sharedFrom prefix current a b (i + 1)
+sharedFrom prefix current a b i
+  | i >= arrayLen a or i >= arrayLen b = current
+  | charAt a i != charAt b i = slice prefix 0 (offsetAt a i)
+  | otherwise = sharedFrom prefix current a b (i + 1)
 
 -- The longest prefix of `prefix` that `line`'s prefix agrees with, or the
 -- shorter of the two.

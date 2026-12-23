@@ -20,10 +20,10 @@ csiEnd cs k =
 
 @terminating
 oscEnd : Array (Int, Char) -> Int -> Int -> Int
-oscEnd cs k last =
-  if k >= arrayLen cs
-    then arrayLen cs
-    else let
+oscEnd cs k last
+  | k >= arrayLen cs = arrayLen cs
+  | otherwise =
+    let
       c = charCode (charAt cs k)
     in if c == 7 or (c == 92 and last == 27) then k + 1 else oscEnd cs (k + 1) c
 
@@ -58,10 +58,10 @@ charColumns c =
 
 @terminating
 widthFrom : Array (Int, Char) -> Int -> Int -> Int
-widthFrom cs i w =
-  if i >= arrayLen cs
-    then w
-    else let
+widthFrom cs i w
+  | i >= arrayLen cs = w
+  | otherwise =
+    let
       skip = skipAnsi cs i
     in if skip >= 0
       then widthFrom cs skip w
@@ -140,8 +140,9 @@ breakApart : Int -> Word -> Vector Word
 breakApart lineWidth w = apart lineWidth w (indexed w.word) 0 0 0 V.empty
 
 breakOne : Int -> Vector Word -> Word -> Vector Word
-breakOne lineWidth acc w =
-  if w.width > lineWidth then V.append acc (breakApart lineWidth w) else V.pushBack acc w
+breakOne lineWidth acc w
+  | w.width > lineWidth = V.append acc (breakApart lineWidth w)
+  | otherwise = V.pushBack acc w
 
 -- `words`, with each wider than `lineWidth` broken apart.
 @pub

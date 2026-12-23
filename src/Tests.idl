@@ -21,7 +21,9 @@ digit cs i = stringByteAt cs i - 48
 
 @terminating
 numFrom : String -> Int -> Int -> Int -> Int -> Int
-numFrom cs i n k acc = if k >= n then acc else numFrom cs i n (k + 1) (acc * 64 + digit cs (i + k))
+numFrom cs i n k acc
+  | k >= n = acc
+  | otherwise = numFrom cs i n (k + 1) (acc * 64 + digit cs (i + k))
 
 -- An `n`-digit number at `i`, and where it ends.
 num : String -> Int -> Int -> (Int, Int)
@@ -33,10 +35,9 @@ str cs i = let len = fst (num cs i 3) in (stringSlice cs (i + 3) (i + 3 + len), 
 
 @terminating
 strsFrom : String -> Int -> Int -> Int -> Vector String -> (Vector String, Int)
-strsFrom cs count k from acc =
-  if k >= count
-    then (acc, from)
-    else let s = str cs from in strsFrom cs count (k + 1) (snd s) (V.pushBack acc (fst s))
+strsFrom cs count k from acc
+  | k >= count = (acc, from)
+  | otherwise = let s = str cs from in strsFrom cs count (k + 1) (snd s) (V.pushBack acc (fst s))
 
 -- A list of strings at `i`, and where it ends.
 strs : String -> Int -> (Vector String, Int)
@@ -204,10 +205,10 @@ check
   -> Int
   -> List (String, List String, List String)
   -> (Int, List (String, List String, List String))
-check cs i count bad =
-  if i >= stringByteLength cs
-    then (count, bad)
-    else case runCase cs i of
+check cs i count bad
+  | i >= stringByteLength cs = (count, bad)
+  | otherwise =
+    case runCase cs i of
       (input, expected, got, next) ->
         check cs next (count + 1) (if expected == got then bad else (input, expected, got) :: bad)
 

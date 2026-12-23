@@ -39,10 +39,10 @@ stripFrom
   -> Vector String
   -> Vector (Int, Int)
   -> (String, Vector (Int, Int))
-stripFrom line cs i stripped out mapping =
-  if i >= arrayLen cs
-    then (concatVector out, mapping)
-    else let
+stripFrom line cs i stripped out mapping
+  | i >= arrayLen cs = (concatVector out, mapping)
+  | otherwise =
+    let
       here = offsetAt cs i
     in let
       mapping2 = V.pushBack mapping (here, stripped)
@@ -71,10 +71,10 @@ codeBefore s from =
 -- iterator, used up as it goes.
 @terminating
 findFrom : Vector (Int, Int) -> Int -> Int -> (Int, Int)
-findFrom mapping pos idx =
-  if pos >= V.len mapping
-    then (pos, 0 - 1)
-    else case V.getOr (0, 0) mapping pos of
+findFrom mapping pos idx
+  | pos >= V.len mapping = (pos, 0 - 1)
+  | otherwise =
+    case V.getOr (0, 0) mapping pos of
       (orig, s) -> if s == idx then (pos + 1, orig) else findFrom mapping (pos + 1) idx
 
 @terminating
@@ -87,10 +87,11 @@ unicodeFrom
   -> Int
   -> Vector Word
   -> Vector Word
-unicodeFrom line mapping opportunities k pos start acc =
-  if k >= V.len opportunities
-    then if start < byteLength line then V.pushBack acc (wordFrom (drop line start)) else acc
-    else case findFrom mapping pos (fst (V.getOr (0, BreakOpportunity.Allowed) opportunities k)) of
+unicodeFrom line mapping opportunities k pos start acc
+  | k >= V.len opportunities =
+    if start < byteLength line then V.pushBack acc (wordFrom (drop line start)) else acc
+  | otherwise =
+    case findFrom mapping pos (fst (V.getOr (0, BreakOpportunity.Allowed) opportunities k)) of
       (pos2, orig) ->
         if orig >= 0
           then unicodeFrom line mapping opportunities (k + 1) pos2 orig (V.pushBack acc (wordFrom (slice line start orig)))
