@@ -16,9 +16,7 @@ indent : String -> String -> String
 indent prefix s =
   let
     trimmedPrefix = trimEnd prefix
-  in let
     prefixed = \line -> (if isEmpty (trim line) then trimmedPrefix else prefix) ++ line
-  in let
     body = joinWith "\n" (V.map prefixed (splitTerminator "\n" s))
   in if endsWith "\n" s then body ++ "\n" else body
 
@@ -63,16 +61,13 @@ dedent : String -> String
 dedent s =
   let
     ls = lines s
-  in let
     prefix =
       case firstLeading ls 0 of
         (from, first) ->
           V.foldl (\p k -> shorten p (V.getOr "" ls k)) first (V.range from (V.len ls))
-  in let
     out =
       V.map (\line ->
         if startsWith prefix line and hasText line then drop line (byteLength prefix) else "") ls
-  in let
     body = concatVector (V.map (\l -> l ++ "\n") out)
   in if endsWith "\n" body and not (endsWith "\n" s)
     then slice body 0 (byteLength body - 1)

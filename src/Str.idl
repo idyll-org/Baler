@@ -27,7 +27,6 @@ inRanges table cp lo hi
   | otherwise =
     let
       mid = (lo + hi) / 2
-    in let
       at = mid * 8
     in if cp < codePoint table at
       then inRanges table cp lo mid
@@ -175,9 +174,7 @@ lines : String -> Vector String
 lines s =
   let
     pieces = splitTerminator "\n" s
-  in let
     last = V.len pieces - 1
-  in let
     ended = endsWith "\n" s
   in V.map (\k ->
     let
