@@ -56,29 +56,28 @@ otherPenalties =
 -- A setting at `i`, as options, and where it ends.
 setting : String -> Int -> (Options, Int)
 setting cs i =
-  let
-    width = num cs i 2
-    crlf = num cs (snd width) 1
-    initial = str cs (snd crlf)
-    subsequent = str cs (snd initial)
-    flags = snd subsequent
-    flag = \k -> fst (num cs (flags + k) 1)
-    algorithm =
-      if flag 1 == 0
-        then WrapAlgorithm.FirstFit
-        else if flag 1 == 1
-          then WrapAlgorithm.OptimalFit defaultPenalties
-          else WrapAlgorithm.OptimalFit otherPenalties
-    o1 =
-      withLineEnding (if fst crlf == 1
-        then LineEnding.CRLF
-        else LineEnding.LF) (options (fst width))
-    o2 = withSubsequentIndent (fst subsequent) (withInitialIndent (fst initial) o1)
-    o3 = withWrapAlgorithm algorithm (withBreakWords (flag 0 == 1) o2)
-    o4 =
-      withWordSeparator (if flag 2 == 1
-        then WordSeparator.UnicodeBreakProperties
-        else WordSeparator.AsciiSpace) o3
+  let width = num cs i 2
+      crlf = num cs (snd width) 1
+      initial = str cs (snd crlf)
+      subsequent = str cs (snd initial)
+      flags = snd subsequent
+      flag = \k -> fst (num cs (flags + k) 1)
+      algorithm =
+        if flag 1 == 0
+          then WrapAlgorithm.FirstFit
+          else if flag 1 == 1
+            then WrapAlgorithm.OptimalFit defaultPenalties
+            else WrapAlgorithm.OptimalFit otherPenalties
+      o1 =
+        withLineEnding (if fst crlf == 1
+          then LineEnding.CRLF
+          else LineEnding.LF) (options (fst width))
+      o2 = withSubsequentIndent (fst subsequent) (withInitialIndent (fst initial) o1)
+      o3 = withWrapAlgorithm algorithm (withBreakWords (flag 0 == 1) o2)
+      o4 =
+        withWordSeparator (if flag 2 == 1
+          then WordSeparator.UnicodeBreakProperties
+          else WordSeparator.AsciiSpace) o3
   in (withWordSplitter (if flag 3 == 1
     then WordSplitter.HyphenSplitter
     else WordSplitter.NoHyphenation) o4, flags + 4)
@@ -95,64 +94,57 @@ one x = #[x]
 runCase : String -> Int -> (String, List String, List String, Int)
 runCase cs i
   | kind == 0 =
-    let
-      s = setting cs from
-      wrapped = strs cs (snd s)
-      filled = str cs (snd wrapped)
-      opts = fst s
+    let s = setting cs from
+        wrapped = strs cs (snd s)
+        filled = str cs (snd wrapped)
+        opts = fst s
     in ("wrap/fill " ++ text, plus (fst wrapped) (fst filled), plus (wrap opts text) (fill opts text), snd filled)
   | kind == 1 =
-    let
-      w = num cs from 2
-      filled = str cs (snd w)
+    let w = num cs from 2
+        filled = str cs (snd w)
     in ("fillInplace " ++ text, one (fst filled), one (fillInplace (fst w) text), snd filled)
   | kind == 2 =
-    let
-      prefix = str cs from
-      result = str cs (snd prefix)
+    let prefix = str cs from
+        result = str cs (snd prefix)
     in ("indent " ++ fst prefix ++ " " ++ text, one (fst result), one (indent (fst prefix) text), snd result)
   | kind == 3 =
     let result = str cs from in ("dedent " ++ text, one (fst result), one (dedent text), snd result)
   | kind == 4 =
-    let
-      unfilled = str cs from
-      w = num cs (snd unfilled) 3
-      ini = num cs (snd w) 2
-      sub = num cs (snd ini) 2
-      crlf = num cs (snd sub) 1
-      expected =
-        #[
-          fst unfilled,
-          showInt (fst w) ++ " " ++ showInt (fst ini) ++ " " ++ showInt (fst sub) ++ " " ++ showInt (fst crlf)
-        ]
-      got = unfill text
-      o = snd got
-      crlfFound =
-        case optionsLineEnding o of
-          LineEnding.CRLF -> 1
-          LineEnding.LF -> 0
-      indents =
-        showInt (stringByteLength (optionsInitialIndent o)) ++ " " ++ showInt (stringByteLength (optionsSubsequentIndent o))
-      summary = showInt (optionsWidth o) ++ " " ++ indents ++ " " ++ showInt crlfFound
+    let unfilled = str cs from
+        w = num cs (snd unfilled) 3
+        ini = num cs (snd w) 2
+        sub = num cs (snd ini) 2
+        crlf = num cs (snd sub) 1
+        expected =
+          #[
+            fst unfilled,
+            showInt (fst w) ++ " " ++ showInt (fst ini) ++ " " ++ showInt (fst sub) ++ " " ++ showInt (fst crlf)
+          ]
+        got = unfill text
+        o = snd got
+        crlfFound =
+          case optionsLineEnding o of
+            LineEnding.CRLF -> 1
+            LineEnding.LF -> 0
+        indents =
+          showInt (stringByteLength (optionsInitialIndent o)) ++ " " ++ showInt (stringByteLength (optionsSubsequentIndent o))
+        summary = showInt (optionsWidth o) ++ " " ++ indents ++ " " ++ showInt crlfFound
     in ("unfill " ++ text, expected, #[fst got, summary], snd crlf)
   | kind == 5 =
-    let
-      s = setting cs from
-      refilled = str cs (snd s)
+    let s = setting cs from
+        refilled = str cs (snd s)
     in ("refill " ++ text, one (fst refilled), one (refill (fst s) text), snd refilled)
   | kind == 6 =
-    let
-      s = setting cs from
-      cols = num cs (snd s) 1
-      left = str cs (snd cols)
-      middle = str cs (snd left)
-      right = str cs (snd middle)
-      result = strs cs (snd right)
-      got = wrapColumns (fst cols) (fst s) (fst left) (fst middle) (fst right) text
+    let s = setting cs from
+        cols = num cs (snd s) 1
+        left = str cs (snd cols)
+        middle = str cs (snd left)
+        right = str cs (snd middle)
+        result = strs cs (snd right)
+        got = wrapColumns (fst cols) (fst s) (fst left) (fst middle) (fst right) text
     in ("wrapColumns " ++ text, V.toList (fst result), V.toList got, snd result)
   | otherwise =
-    let
-      w = num cs from 3
+    let w = num cs from 3
     in ("displayWidth " ++ text, one (showInt (fst w)), one (showInt (displayWidth text)), snd w)
   where
     kind = fst (num cs i 1)
@@ -179,32 +171,30 @@ check cs i count bad
 @test
 resultsMatchTheCrate : () -> () ! Test
 resultsMatchTheCrate u =
-  let
-    cs = cases
-    result = check cs 0 0 #[]
-    a = assertEq (fst result) 7194 "cases checked"
+  let cs = cases
+      result = check cs 0 0 #[]
+      a = assertEq (fst result) 7194 "cases checked"
   in assertEq (L.take 3 (L.reverse (snd result))) #[] "cases where the port and textwrap differ"
 
 @test
 examples : () -> () ! Test
 examples u =
-  let
-    text = "Memory safety without garbage collection."
-    a =
-      assertEq (V.toList (wrap (options 18) text)) #[
-        "Memory safety",
-        "without garbage",
-        "collection."
-      ] "wrap"
-    b = assertEq (fill (options 18) text) "Memory safety\nwithout garbage\ncollection." "fill"
-    c = assertEq (indent "  " "foo\nbar\n") "  foo\n  bar\n" "indent"
-    d = assertEq (dedent "    foo\n      bar\n") "foo\n  bar\n" "dedent"
-    first = withWrapAlgorithm WrapAlgorithm.FirstFit (options 18)
-    hamlet = "To be, or not to be, that is the question."
-    e =
-      assertEq (V.toList (wrap first hamlet)) #[
-        "To be, or not to",
-        "be, that is the",
-        "question."
-      ] "first fit"
+  let text = "Memory safety without garbage collection."
+      a =
+        assertEq (V.toList (wrap (options 18) text)) #[
+          "Memory safety",
+          "without garbage",
+          "collection."
+        ] "wrap"
+      b = assertEq (fill (options 18) text) "Memory safety\nwithout garbage\ncollection." "fill"
+      c = assertEq (indent "  " "foo\nbar\n") "  foo\n  bar\n" "indent"
+      d = assertEq (dedent "    foo\n      bar\n") "foo\n  bar\n" "dedent"
+      first = withWrapAlgorithm WrapAlgorithm.FirstFit (options 18)
+      hamlet = "To be, or not to be, that is the question."
+      e =
+        assertEq (V.toList (wrap first hamlet)) #[
+          "To be, or not to",
+          "be, that is the",
+          "question."
+        ] "first fit"
   in assertEq (displayWidth "\U0000001B[31mred\U0000001B[0m \U000065E5\U0000672C") 8 "display width"

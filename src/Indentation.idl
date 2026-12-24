@@ -14,17 +14,15 @@ use Baler.Str
 @pub
 indent : String -> String -> String
 indent prefix s =
-  let
-    trimmedPrefix = trimEnd prefix
-    prefixed = \line -> (if isEmpty (trim line) then trimmedPrefix else prefix) ++ line
-    body = joinWith "\n" (V.map prefixed (splitTerminator "\n" s))
+  let trimmedPrefix = trimEnd prefix
+      prefixed = \line -> (if isEmpty (trim line) then trimmedPrefix else prefix) ++ line
+      body = joinWith "\n" (V.map prefixed (splitTerminator "\n" s))
   in if endsWith "\n" s then body ++ "\n" else body
 
 -- The whitespace `line` starts with, if it has anything else.
 leading : String -> Maybe String
 leading line =
-  let
-    rest = trimStartBy isWhitespace line
+  let rest = trimStartBy isWhitespace line
   in if isEmpty rest then Nothing else Just (slice line 0 (byteLength line - byteLength rest))
 
 @terminating
@@ -38,8 +36,7 @@ agreeing a b n i
 -- all of it and `line` goes on past the disagreement.
 shorten : String -> String -> String
 shorten prefix line =
-  let
-    agreed = agreeing (indexed line) (indexed prefix) (byteLength line) 0
+  let agreed = agreeing (indexed line) (indexed prefix) (byteLength line) 0
   in if agreed < byteLength line and agreed < byteLength prefix then slice line 0 agreed else prefix
 
 hasText : String -> Bool
@@ -59,16 +56,15 @@ firstLeading ls k
 @pub
 dedent : String -> String
 dedent s =
-  let
-    ls = lines s
-    prefix =
-      case firstLeading ls 0 of
-        (from, first) ->
-          V.foldl (\p k -> shorten p (V.getOr "" ls k)) first (V.range from (V.len ls))
-    out =
-      V.map (\line ->
-        if startsWith prefix line and hasText line then drop line (byteLength prefix) else "") ls
-    body = concatVector (V.map (\l -> l ++ "\n") out)
+  let ls = lines s
+      prefix =
+        case firstLeading ls 0 of
+          (from, first) ->
+            V.foldl (\p k -> shorten p (V.getOr "" ls k)) first (V.range from (V.len ls))
+      out =
+        V.map (\line ->
+          if startsWith prefix line and hasText line then drop line (byteLength prefix) else "") ls
+      body = concatVector (V.map (\l -> l ++ "\n") out)
   in if endsWith "\n" body and not (endsWith "\n" s)
     then slice body 0 (byteLength body - 1)
     else body

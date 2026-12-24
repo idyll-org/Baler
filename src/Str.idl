@@ -25,9 +25,8 @@ inRanges : String -> Int -> Int -> Int -> Bool
 inRanges table cp lo hi
   | lo >= hi = False
   | otherwise =
-    let
-      mid = (lo + hi) / 2
-      at = mid * 8
+    let mid = (lo + hi) / 2
+        at = mid * 8
     in if cp < codePoint table at
       then inRanges table cp lo mid
       else if cp > codePoint table (at + 4) then inRanges table cp (mid + 1) hi else True
@@ -36,8 +35,7 @@ inRanges table cp lo hi
 @pub(pkg)
 isAlphanumeric : Char -> Bool
 isAlphanumeric c =
-  let
-    cp = charCode c
+  let cp = charCode c
   in if cp < 128
     then (cp >= 48 and cp <= 57) or (cp >= 65 and cp <= 90) or (cp >= 97 and cp <= 122)
     else inRanges alphanumeric cp 0 (stringByteLength alphanumeric / 8)
@@ -46,8 +44,7 @@ isAlphanumeric c =
 @pub(pkg)
 isWhitespace : Char -> Bool
 isWhitespace c =
-  let
-    cp = charCode c
+  let cp = charCode c
   in (cp >= 9 and cp <= 13)
     or cp == 32
     or cp == 133
@@ -123,8 +120,7 @@ offsetAt cs i = fst (at cs i)
 @pub(pkg)
 hasAt : String -> String -> Int -> Bool
 hasAt needle s from =
-  let
-    n = stringByteLength needle
+  let n = stringByteLength needle
   in from >= 0 and from + n <= stringByteLength s and stringSlice s from (from + n) == needle
 
 @pub(pkg)
@@ -147,8 +143,7 @@ contains needle s = find needle s 0 >= 0
 @terminating
 splitFrom : String -> String -> Int -> Vector String -> Vector String
 splitFrom sep s from acc =
-  let
-    found = find sep s from
+  let found = find sep s from
   in if found < 0
     then V.pushBack acc (drop s from)
     else splitFrom sep s (found + stringByteLength sep) (V.pushBack acc (slice s from found))
@@ -164,8 +159,7 @@ split sep s = splitFrom sep s 0 V.empty
 @pub(pkg)
 splitTerminator : String -> String -> Vector String
 splitTerminator sep s =
-  let
-    pieces = split sep s
+  let pieces = split sep s
   in if V.len pieces > 0 and V.getOr "x" pieces (V.len pieces - 1) == ""
     then V.take pieces (V.len pieces - 1)
     else pieces
@@ -175,13 +169,11 @@ splitTerminator sep s =
 @pub(pkg)
 lines : String -> Vector String
 lines s =
-  let
-    pieces = splitTerminator "\n" s
-    last = V.len pieces - 1
-    ended = endsWith "\n" s
+  let pieces = splitTerminator "\n" s
+      last = V.len pieces - 1
+      ended = endsWith "\n" s
   in V.map (\k ->
-    let
-      line = V.getOr "" pieces k
+    let line = V.getOr "" pieces k
     in if (k < last or ended) and endsWith "\r" line
       then slice line 0 (stringByteLength line - 1)
       else line) (V.range 0 (V.len pieces))
