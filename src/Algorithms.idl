@@ -44,7 +44,6 @@ firstFitFrom fragments lineWidths idx start width lines =
     then V.pushBack lines (start, n)
     else let
       f = frag fragments idx
-    in let
       limit = lineWidthFor lineWidths (V.len lines)
     in if (width + fragmentWidth f) + penaltyWidth f > limit and idx > start
       then firstFitFrom fragments lineWidths (idx + 1) idx (0.0 + (fragmentWidth f + whitespaceWidth f)) (V.pushBack lines (start, idx))
@@ -73,7 +72,6 @@ popRows : (Int -> Int -> Float) -> Vector Int -> Vector Int -> Int -> Vector Int
 popRows matrix cols st r =
   let
     len = V.len st
-  in let
     c = V.getOr 0 cols (len - 1)
   in if len > 0 and matrix (V.getOr 0 st (len - 1)) c > matrix r c
     then popRows matrix cols (V.take st (len - 1)) r
@@ -84,12 +82,10 @@ scanRows : (Int -> Int -> Float) -> Vector Int -> Int -> Int -> Int -> Float -> 
 scanRows matrix stack lastRow cc r2 best bestRow =
   let
     slen = V.len stack
-  in let
     row = \k -> V.getOr 0 stack k
   in if row r2 != lastRow and r2 < slen - 1
     then let
       r3 = r2 + 1
-    in let
       v = matrix (row r3) cc
     in if pairLess v (row r3) best bestRow
       then scanRows matrix stack lastRow cc r3 v (row r3)
@@ -109,9 +105,7 @@ evenColumns
 evenColumns matrix stack cols c r mins =
   let
     ncols = V.len cols
-  in let
     slen = V.len stack
-  in let
     row = \k -> V.getOr 0 stack k
   in if c >= ncols
     then mins
@@ -119,7 +113,6 @@ evenColumns matrix stack cols c r mins =
       then evenColumns matrix stack cols (c + 1) r mins
       else let
         cc = V.getOr 0 cols c
-      in let
         lastRow = if c == ncols - 1 then row (slen - 1) else V.getOr 0 mins (V.getOr 0 cols (c + 1))
       in case scanRows matrix stack lastRow cc r (matrix (row r) cc) (row r) of
         (r4, bestRow) -> evenColumns matrix stack cols (c + 1) r4 (V.set mins cc bestRow)
@@ -138,9 +131,9 @@ smawkInner matrix rows cols minima =
           let
             st3 = popRows matrix cols st r
           in if V.len st3 < ncols then V.pushBack st3 r else st3) V.empty rows
-    in let
       odd = V.map (\k -> V.getOr 0 cols (2 * k + 1)) (V.range 0 (ncols / 2))
-    in let minima2 = smawkInner matrix stack odd minima in evenColumns matrix stack cols 0 0 minima2
+      minima2 = smawkInner matrix stack odd minima
+    in evenColumns matrix stack cols 0 0 minima2
 
 -- One step of the online search, from `finished` on.
 @terminating
@@ -158,25 +151,18 @@ onlineLoop matrix size finished base tentative result minima
   | otherwise =
     let
       m = \a b -> matrix result a b
-    in let
       i = finished + 1
     in if i > tentative
       then let
         rows = V.range base (finished + 1)
-      in let
         wanted = finished + (finished + 1 - base)
-      in let
         tent = if wanted < size - 1 then wanted else size - 1
-      in let
         cols = V.range (finished + 1) (tent + 1)
-      in let
         minima2 = smawkInner m rows cols minima
-      in let
         result2 =
           V.foldl (\res c ->
             let
               r = V.getOr 0 minima2 c
-            in let
               v = m r c
             in if c >= V.len res
               then V.pushBack res (r, v)
@@ -227,19 +213,12 @@ lineCost
 lineCost fragments lineWidths penalties widths found i j =
   let
     n = V.len fragments
-  in let
     target0 = lineWidthFor lineWidths (lineNumber found i)
-  in let
     target = if target0 > 1.0 then target0 else 1.0
-  in let
     last = frag fragments (j - 1)
-  in let
     span = V.getOr 0.0 widths j - V.getOr 0.0 widths i
-  in let
     lineWidth = (span - whitespaceWidth last) + penaltyWidth last
-  in let
     base = snd (V.getOr (0, 0.0) found i) + toFloat (Penalties.nlinePenalty penalties)
-  in let
     shaped =
       if lineWidth > target
         then base + (lineWidth - target) * toFloat (Penalties.overflowPenalty penalties)
@@ -257,7 +236,6 @@ collectLines : Vector (Int, Float) -> Int -> Vector (Int, Int) -> Vector (Int, I
 collectLines minima pos lines =
   let
     prev = fst (V.getOr (0, 0.0) minima pos)
-  in let
     lines2 = V.pushFront lines (prev, pos)
   in if prev == 0 then lines2 else collectLines minima prev lines2
 
@@ -267,7 +245,6 @@ wrapOptimalFit : Vector Fragment -> Vector Float -> Penalties -> Vector (Int, In
 wrapOptimalFit fragments lineWidths penalties =
   let
     widths = V.foldl extendWidths (V.singleton 0.0) fragments
-  in let
     minima =
       onlineColumnMinima (lineCost fragments lineWidths penalties widths) (V.len fragments + 1)
   in collectLines minima (V.len fragments) V.empty

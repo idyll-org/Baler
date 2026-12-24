@@ -44,9 +44,7 @@ stripFrom line cs i stripped out mapping
   | otherwise =
     let
       here = offsetAt cs i
-    in let
       mapping2 = V.pushBack mapping (here, stripped)
-    in let
       skip = skipAnsi cs i
     in if skip >= 0
       then stripFrom line cs skip stripped out mapping2
@@ -105,9 +103,7 @@ unicodeWords line =
     (stripped, mapping) ->
       let
         keep = \b -> let before = codeBefore stripped (fst b) in before != 45 and before != 173
-      in let
         found = V.filter keep (linebreaks stripped)
-      in let
         opportunities = if V.len found > 0 then V.take found (V.len found - 1) else found
       in unicodeFrom line mapping opportunities 0 0 0 V.empty
 
@@ -162,9 +158,7 @@ splitFromPoint w points k prev acc =
       else acc
     else let
       idx = V.getOr 0 points k
-    in let
       piece = slice text prev idx
-    in let
       penalty = if endsWith "-" (slice text 0 idx) then "" else "-"
     in splitFromPoint w points (k + 1) idx (V.pushBack acc (mkWord piece "" penalty (displayWidth piece)))
 

@@ -127,7 +127,6 @@ apart lineWidth w cs i offset width acc =
       then apart lineWidth w cs skip offset width acc
       else let
         here = offsetAt cs i
-      in let
         cw = charColumns (charAt cs i)
       in if width > 0 and width + cw > lineWidth
         then apart lineWidth w cs (i + 1) here cw (V.pushBack acc (mkWord (slice text offset here) "" "" width))

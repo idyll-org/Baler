@@ -24,7 +24,6 @@ lineRanges : WrapAlgorithm -> Vector Word -> Vector Int -> Vector (Int, Int)
 lineRanges algorithm words widths =
   let
     fragments = V.map fragment words
-  in let
     floats = V.map (\w -> toFloat w) widths
   in case algorithm of
     WrapAlgorithm.FirstFit -> wrapFirstFit fragments floats
@@ -55,20 +54,15 @@ emitLines line opts words ranges k idx out
           then emitLines line opts words ranges (k + 1) idx (V.pushBack out "")
           else let
             last = wordAt words (to - 1)
-          in let
             len =
               V.foldl (\acc j ->
                 acc + wordBytes (wordAt words j)) 0 (V.range from to) - byteLength (wordWhitespace last)
-          in let
             initial = optionsInitialIndent opts
-          in let
             subsequent = optionsSubsequentIndent opts
-          in let
             ind =
               if V.isEmpty out and not (isEmpty initial)
                 then initial
                 else if not (V.isEmpty out) and not (isEmpty subsequent) then subsequent else ""
-          in let
             text = ind ++ slice line idx (idx + len) ++ wordPenalty last
           in emitLines line opts words ranges (k + 1) (idx + len + byteLength (wordWhitespace last)) (V.pushBack out text)
 
@@ -78,23 +72,19 @@ wrapSlow : String -> Options -> Vector String -> Vector String
 wrapSlow line opts lines =
   let
     initial = optionsInitialIndent opts
-  in let
     initialWidth = saturatingSub (optionsWidth opts) (displayWidth initial)
-  in let
     subsequentWidth =
       saturatingSub (optionsWidth opts) (displayWidth (optionsSubsequentIndent opts))
-  in let
     split = splitWords (optionsWordSplitter opts) (findWords (optionsWordSeparator opts) line)
-  in let -- Without a first empty word, the first word would always go on the
-  -- first line; but it was broken for the subsequent width, which may
-  -- not suit the first.
+    -- Without a first empty word, the first word would always go on the
+    -- first line; but it was broken for the subsequent width, which may
+    -- not suit the first.
     words =
       if optionsBreakWords opts
         then let
           broken = breakWords subsequentWidth split
         in if isEmpty initial then broken else V.pushFront broken (wordFrom "")
         else split
-  in let
     ranges =
       lineRanges (optionsWrapAlgorithm opts) words (V.fromList #[initialWidth, subsequentWidth])
   in emitLines line opts words ranges 0 0 lines
@@ -139,7 +129,6 @@ inplaceIndices width acc line =
     (offset, indices) ->
       let
         words = findWords WordSeparator.AsciiSpace line
-      in let
         ranges = wrapFirstFit (V.map fragment words) (V.singleton (toFloat width))
       in (offset + byteLength line + 1, inplaceFrom words ranges 0 offset indices)
 
@@ -210,11 +199,8 @@ foundIndents ls acc k =
     (width, initial, subsequent) ->
       let
         line = V.getOr "" ls k
-      in let
         rest = trimStartBy isPrefixChar line
-      in let
         prefix = slice line 0 (byteLength line - byteLength rest)
-      in let
         width2 = if displayWidth line > width then displayWidth line else width
       in if k == 0
         then (width2, prefix, subsequent)
@@ -241,7 +227,6 @@ unfill text =
     (width, initial, subsequent) ->
       let
         pieces = nonEmptyLines text
-      in let
         body =
           V.map (\k ->
             let
@@ -249,21 +234,16 @@ unfill text =
             in if k == 0
               then drop line (byteLength initial)
               else " " ++ drop line (byteLength subsequent)) (V.range 0 (V.len pieces))
-      in let
         detected = V.foldl detectEnding Nothing pieces
-      in let
         ending =
           case detected of
             Just e -> if endsWith (lineEndingText e) text then lineEndingText e else ""
             Nothing -> ""
-      in let
         unfilled = concatVector (V.pushBack body ending)
-      in let
         lineEnding =
           case detected of
             Just e -> e
             Nothing -> LineEnding.LF
-      in let
         base = options width
       in (unfilled, withLineEnding lineEnding (withSubsequentIndent subsequent (withInitialIndent initial base)))
 
@@ -273,20 +253,13 @@ refill : Options -> String -> String
 refill opts filledText =
   let
     unfilled = unfill filledText
-  in let
     text = fst unfilled
-  in let
     found = snd unfilled
-  in let
     ending = lineEndingText (optionsLineEnding found)
-  in let
     stripped = endsWith ending text
-  in let
     body = if stripped then slice text 0 (byteLength text - byteLength ending) else text
-  in let
     indented =
       withSubsequentIndent (optionsSubsequentIndent found) (withInitialIndent (optionsInitialIndent found) opts)
-  in let
     refilled = fill indented body
   in if stripped then refilled ++ lineEndingText (optionsLineEnding opts) else refilled
 
@@ -301,13 +274,9 @@ wrapColumns columns opts leftGap middleGap rightGap text =
   let
     inner =
       saturatingSub (saturatingSub (saturatingSub (optionsWidth opts) (displayWidth leftGap)) (displayWidth rightGap)) (displayWidth middleGap * (columns - 1))
-  in let
     columnWidth = if inner / columns > 1 then inner / columns else 1
-  in let
     lastPadding = spaces (inner % columnWidth)
-  in let
     wrapped = wrap (withWidth columnWidth opts) text
-  in let
     perColumn = V.len wrapped / columns + (if V.len wrapped % columns > 0 then 1 else 0)
   in V.map (\lineNo ->
     let
