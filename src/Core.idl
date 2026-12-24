@@ -34,18 +34,15 @@ oscEnd cs k last
 -- other character after an `ESC` is skipped with it.
 @pub(pkg)
 skipAnsi : Array (Int, Char) -> Int -> Int
-skipAnsi cs i =
-  let
+skipAnsi cs i
+  | charCode (charAt cs i) != 27 = 0 - 1
+  | i + 1 >= n = n
+  | otherwise =
+    let
+      next = charCode (charAt cs (i + 1))
+    in if next == 91 then csiEnd cs (i + 2) else if next == 93 then oscEnd cs (i + 2) 93 else i + 2
+  where
     n = arrayLen cs
-  in if charCode (charAt cs i) != 27
-    then 0 - 1
-    else if i + 1 >= n
-      then n
-      else let
-        next = charCode (charAt cs (i + 1))
-      in if next == 91
-        then csiEnd cs (i + 2)
-        else if next == 93 then oscEnd cs (i + 2) 93 else i + 2
 
 -- The columns a character takes: its Unicode width, or none for a control
 -- character.

@@ -162,16 +162,15 @@ isPrefixChar c =
 
 @terminating
 nonEmptyFrom : String -> Vector (String, Maybe LineEnding) -> Vector (String, Maybe LineEnding)
-nonEmptyFrom rest acc =
-  let
+nonEmptyFrom rest acc
+  | lf < 0 = if isEmpty rest then acc else V.pushBack acc (rest, Nothing)
+  | lf == 0 or (lf == 1 and byteAt rest 0 == 13) = nonEmptyFrom (drop rest (lf + 1)) acc
+  | byteAt rest (lf - 1) == 13 =
+    nonEmptyFrom (drop rest (lf + 1)) (V.pushBack acc (slice rest 0 (lf - 1), Just LineEnding.CRLF))
+  | otherwise =
+    nonEmptyFrom (drop rest (lf + 1)) (V.pushBack acc (slice rest 0 lf, Just LineEnding.LF))
+  where
     lf = find "\n" rest 0
-  in if lf < 0
-    then if isEmpty rest then acc else V.pushBack acc (rest, Nothing)
-    else if lf == 0 or (lf == 1 and byteAt rest 0 == 13)
-      then nonEmptyFrom (drop rest (lf + 1)) acc
-      else if byteAt rest (lf - 1) == 13
-        then nonEmptyFrom (drop rest (lf + 1)) (V.pushBack acc (slice rest 0 (lf - 1), Just LineEnding.CRLF))
-        else nonEmptyFrom (drop rest (lf + 1)) (V.pushBack acc (slice rest 0 lf, Just LineEnding.LF))
 
 -- The crate's `NonEmptyLines`: lines with their endings, skipping empty ones.
 nonEmptyLines : String -> Vector (String, Maybe LineEnding)
