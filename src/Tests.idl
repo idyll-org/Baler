@@ -93,73 +93,72 @@ one x = #[x]
 -- One case at `i`: what it is, the crate's answer, the port's, and where the
 -- next case starts.
 runCase : String -> Int -> (String, List String, List String, Int)
-runCase cs i =
-  let
-    kind = fst (num cs i 1)
-    t = str cs (i + 1)
-    text = fst t
-    from = snd t
-  in if kind == 0
-    then let
+runCase cs i
+  | kind == 0 =
+    let
       s = setting cs from
       wrapped = strs cs (snd s)
       filled = str cs (snd wrapped)
       opts = fst s
     in ("wrap/fill " ++ text, plus (fst wrapped) (fst filled), plus (wrap opts text) (fill opts text), snd filled)
-    else if kind == 1
-      then let
-        w = num cs from 2
-        filled = str cs (snd w)
-      in ("fillInplace " ++ text, one (fst filled), one (fillInplace (fst w) text), snd filled)
-      else if kind == 2
-        then let
-          prefix = str cs from
-          result = str cs (snd prefix)
-        in ("indent " ++ fst prefix ++ " " ++ text, one (fst result), one (indent (fst prefix) text), snd result)
-        else if kind == 3
-          then let
-            result = str cs from
-          in ("dedent " ++ text, one (fst result), one (dedent text), snd result)
-          else if kind == 4
-            then let
-              unfilled = str cs from
-              w = num cs (snd unfilled) 3
-              ini = num cs (snd w) 2
-              sub = num cs (snd ini) 2
-              crlf = num cs (snd sub) 1
-              expected =
-                #[
-                  fst unfilled,
-                  showInt (fst w) ++ " " ++ showInt (fst ini) ++ " " ++ showInt (fst sub) ++ " " ++ showInt (fst crlf)
-                ]
-              got = unfill text
-              o = snd got
-              crlfFound =
-                case optionsLineEnding o of
-                  LineEnding.CRLF -> 1
-                  LineEnding.LF -> 0
-              indents =
-                showInt (stringByteLength (optionsInitialIndent o)) ++ " " ++ showInt (stringByteLength (optionsSubsequentIndent o))
-              summary = showInt (optionsWidth o) ++ " " ++ indents ++ " " ++ showInt crlfFound
-            in ("unfill " ++ text, expected, #[fst got, summary], snd crlf)
-            else if kind == 5
-              then let
-                s = setting cs from
-                refilled = str cs (snd s)
-              in ("refill " ++ text, one (fst refilled), one (refill (fst s) text), snd refilled)
-              else if kind == 6
-                then let
-                  s = setting cs from
-                  cols = num cs (snd s) 1
-                  left = str cs (snd cols)
-                  middle = str cs (snd left)
-                  right = str cs (snd middle)
-                  result = strs cs (snd right)
-                  got = wrapColumns (fst cols) (fst s) (fst left) (fst middle) (fst right) text
-                in ("wrapColumns " ++ text, V.toList (fst result), V.toList got, snd result)
-                else let
-                  w = num cs from 3
-                in ("displayWidth " ++ text, one (showInt (fst w)), one (showInt (displayWidth text)), snd w)
+  | kind == 1 =
+    let
+      w = num cs from 2
+      filled = str cs (snd w)
+    in ("fillInplace " ++ text, one (fst filled), one (fillInplace (fst w) text), snd filled)
+  | kind == 2 =
+    let
+      prefix = str cs from
+      result = str cs (snd prefix)
+    in ("indent " ++ fst prefix ++ " " ++ text, one (fst result), one (indent (fst prefix) text), snd result)
+  | kind == 3 =
+    let result = str cs from in ("dedent " ++ text, one (fst result), one (dedent text), snd result)
+  | kind == 4 =
+    let
+      unfilled = str cs from
+      w = num cs (snd unfilled) 3
+      ini = num cs (snd w) 2
+      sub = num cs (snd ini) 2
+      crlf = num cs (snd sub) 1
+      expected =
+        #[
+          fst unfilled,
+          showInt (fst w) ++ " " ++ showInt (fst ini) ++ " " ++ showInt (fst sub) ++ " " ++ showInt (fst crlf)
+        ]
+      got = unfill text
+      o = snd got
+      crlfFound =
+        case optionsLineEnding o of
+          LineEnding.CRLF -> 1
+          LineEnding.LF -> 0
+      indents =
+        showInt (stringByteLength (optionsInitialIndent o)) ++ " " ++ showInt (stringByteLength (optionsSubsequentIndent o))
+      summary = showInt (optionsWidth o) ++ " " ++ indents ++ " " ++ showInt crlfFound
+    in ("unfill " ++ text, expected, #[fst got, summary], snd crlf)
+  | kind == 5 =
+    let
+      s = setting cs from
+      refilled = str cs (snd s)
+    in ("refill " ++ text, one (fst refilled), one (refill (fst s) text), snd refilled)
+  | kind == 6 =
+    let
+      s = setting cs from
+      cols = num cs (snd s) 1
+      left = str cs (snd cols)
+      middle = str cs (snd left)
+      right = str cs (snd middle)
+      result = strs cs (snd right)
+      got = wrapColumns (fst cols) (fst s) (fst left) (fst middle) (fst right) text
+    in ("wrapColumns " ++ text, V.toList (fst result), V.toList got, snd result)
+  | otherwise =
+    let
+      w = num cs from 3
+    in ("displayWidth " ++ text, one (showInt (fst w)), one (showInt (displayWidth text)), snd w)
+  where
+    kind = fst (num cs i 1)
+    t = str cs (i + 1)
+    text = fst t
+    from = snd t
 
 -- The cases from `i` on where the port and the crate differ, the last found
 -- first: (case, expected, actual).

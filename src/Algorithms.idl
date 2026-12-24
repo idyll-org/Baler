@@ -102,20 +102,19 @@ evenColumns
   -> Int
   -> Vector Int
   -> Vector Int
-evenColumns matrix stack cols c r mins =
-  let
+evenColumns matrix stack cols c r mins
+  | c >= ncols = mins
+  | c % 2 != 0 = evenColumns matrix stack cols (c + 1) r mins
+  | otherwise =
+    let
+      cc = V.getOr 0 cols c
+      lastRow = if c == ncols - 1 then row (slen - 1) else V.getOr 0 mins (V.getOr 0 cols (c + 1))
+    in case scanRows matrix stack lastRow cc r (matrix (row r) cc) (row r) of
+      (r4, bestRow) -> evenColumns matrix stack cols (c + 1) r4 (V.set mins cc bestRow)
+  where
     ncols = V.len cols
     slen = V.len stack
     row = \k -> V.getOr 0 stack k
-  in if c >= ncols
-    then mins
-    else if c % 2 != 0
-      then evenColumns matrix stack cols (c + 1) r mins
-      else let
-        cc = V.getOr 0 cols c
-        lastRow = if c == ncols - 1 then row (slen - 1) else V.getOr 0 mins (V.getOr 0 cols (c + 1))
-      in case scanRows matrix stack lastRow cc r (matrix (row r) cc) (row r) of
-        (r4, bestRow) -> evenColumns matrix stack cols (c + 1) r4 (V.set mins cc bestRow)
 
 -- `smawk_inner`: fill in `minima` for `cols`, choosing from `rows`.
 @terminating

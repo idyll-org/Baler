@@ -63,10 +63,13 @@ isWhitespace c =
 -- How many bytes UTF-8 takes for `c`.
 @pub(pkg)
 utf8Len : Char -> Int
-utf8Len c =
-  let
+utf8Len c
+  | cp < 128 = 1
+  | cp < 2048 = 2
+  | cp < 65536 = 3
+  | otherwise = 4
+  where
     cp = charCode c
-  in if cp < 128 then 1 else if cp < 2048 then 2 else if cp < 65536 then 3 else 4
 
 @pub(pkg)
 byteLength : String -> Int
