@@ -12,8 +12,7 @@ use Baler.Str (indexed, charAt, offsetAt, byteLength, slice, trimEndSpaces)
 @terminating
 csiEnd : Array (Int, Char) -> Int -> Int
 csiEnd cs k =
-  let
-    n = arrayLen cs
+  let n = arrayLen cs
   in if k >= n
     then n
     else let c = charCode (charAt cs k) in if c >= 64 and c <= 126 then k + 1 else csiEnd cs (k + 1)
@@ -23,8 +22,7 @@ oscEnd : Array (Int, Char) -> Int -> Int -> Int
 oscEnd cs k last
   | k >= arrayLen cs = arrayLen cs
   | otherwise =
-    let
-      c = charCode (charAt cs k)
+    let c = charCode (charAt cs k)
     in if c == 7 or (c == 92 and last == 27) then k + 1 else oscEnd cs (k + 1) c
 
 -- Where the characters of a terminal escape sequence end, if the character
@@ -38,8 +36,7 @@ skipAnsi cs i
   | charCode (charAt cs i) != 27 = 0 - 1
   | i + 1 >= n = n
   | otherwise =
-    let
-      next = charCode (charAt cs (i + 1))
+    let next = charCode (charAt cs (i + 1))
     in if next == 91 then csiEnd cs (i + 2) else if next == 93 then oscEnd cs (i + 2) 93 else i + 2
   where
     n = arrayLen cs
@@ -58,8 +55,7 @@ widthFrom : Array (Int, Char) -> Int -> Int -> Int
 widthFrom cs i w
   | i >= arrayLen cs = w
   | otherwise =
-    let
-      skip = skipAnsi cs i
+    let skip = skipAnsi cs i
     in if skip >= 0
       then widthFrom cs skip w
       else widthFrom cs (i + 1) (w + charColumns (charAt cs i))
@@ -105,29 +101,25 @@ wordWidth w = w.width
 @pub
 wordFrom : String -> Word
 wordFrom text =
-  let
-    trimmed = trimEndSpaces text
+  let trimmed = trimEndSpaces text
   in mkWord trimmed (slice text (byteLength trimmed) (byteLength text)) "" (displayWidth trimmed)
 
 @terminating
 apart : Int -> Word -> Array (Int, Char) -> Int -> Int -> Int -> Vector Word -> Vector Word
 apart lineWidth w cs i offset width acc =
-  let
-    text = w.word
+  let text = w.word
   in if i >= arrayLen cs
     then if offset < byteLength text
       then V.pushBack acc (mkWord (slice text offset (byteLength text)) w.whitespace w.penalty width)
       else acc
-    else let
-      skip = skipAnsi cs i
-    in if skip >= 0
-      then apart lineWidth w cs skip offset width acc
-      else let
-        here = offsetAt cs i
-        cw = charColumns (charAt cs i)
-      in if width > 0 and width + cw > lineWidth
-        then apart lineWidth w cs (i + 1) here cw (V.pushBack acc (mkWord (slice text offset here) "" "" width))
-        else apart lineWidth w cs (i + 1) offset (width + cw) acc
+    else let skip = skipAnsi cs i
+         in if skip >= 0
+           then apart lineWidth w cs skip offset width acc
+           else let here = offsetAt cs i
+                    cw = charColumns (charAt cs i)
+                in if width > 0 and width + cw > lineWidth
+                  then apart lineWidth w cs (i + 1) here cw (V.pushBack acc (mkWord (slice text offset here) "" "" width))
+                  else apart lineWidth w cs (i + 1) offset (width + cw) acc
 
 -- `w` in pieces no wider than `lineWidth`, where that can be done: a piece
 -- never splits a character, and holds at least one.

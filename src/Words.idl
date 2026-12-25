@@ -16,15 +16,13 @@ use Baler.Options (WordSeparator, WordSplitter)
 @terminating
 asciiFrom : String -> Int -> Int -> Bool -> Vector Word -> Vector Word
 asciiFrom line i start inSpace acc =
-  let
-    n = byteLength line
+  let n = byteLength line
   in if i >= n
     then if start < n then V.pushBack acc (wordFrom (drop line start)) else acc
-    else let
-      space = byteAt line i == 32
-    in if inSpace and not space
-      then asciiFrom line (i + 1) i space (V.pushBack acc (wordFrom (slice line start i)))
-      else asciiFrom line (i + 1) start space acc
+    else let space = byteAt line i == 32
+         in if inSpace and not space
+           then asciiFrom line (i + 1) i space (V.pushBack acc (wordFrom (slice line start i)))
+           else asciiFrom line (i + 1) start space acc
 
 -- Words end where a space is followed by something else.
 asciiWords : String -> Vector Word
@@ -42,15 +40,13 @@ stripFrom
 stripFrom line cs i stripped out mapping
   | i >= arrayLen cs = (concatVector out, mapping)
   | otherwise =
-    let
-      here = offsetAt cs i
-      mapping2 = V.pushBack mapping (here, stripped)
-      skip = skipAnsi cs i
+    let here = offsetAt cs i
+        mapping2 = V.pushBack mapping (here, stripped)
+        skip = skipAnsi cs i
     in if skip >= 0
       then stripFrom line cs skip stripped out mapping2
-      else let
-        n = utf8Len (charAt cs i)
-      in stripFrom line cs (i + 1) (stripped + n) (V.pushBack out (slice line here (here + n))) mapping2
+      else let n = utf8Len (charAt cs i)
+           in stripFrom line cs (i + 1) (stripped + n) (V.pushBack out (slice line here (here + n))) mapping2
 
 -- `line` without its escape sequences, and for each character of `line`, where
 -- it starts in `line` and in the stripped text. A skipped sequence's first
@@ -61,8 +57,7 @@ stripAnsi line = stripFrom line (indexed line) 0 0 V.empty V.empty
 -- The character before byte `at` of `s`, as a code point, or `0 - 1`.
 codeBefore : String -> Int -> Int
 codeBefore s from =
-  let
-    cs = indexed (slice s 0 from)
+  let cs = indexed (slice s 0 from)
   in if arrayLen cs == 0 then 0 - 1 else charCode (charAt cs (arrayLen cs - 1))
 
 -- `pos` is how far through `mapping` the search has got; the crate's is one
@@ -101,10 +96,9 @@ unicodeWords : String -> Vector Word
 unicodeWords line =
   case stripAnsi line of
     (stripped, mapping) ->
-      let
-        keep = \b -> let before = codeBefore stripped (fst b) in before != 45 and before != 173
-        found = V.filter keep (linebreaks stripped)
-        opportunities = if V.len found > 0 then V.take found (V.len found - 1) else found
+      let keep = \b -> let before = codeBefore stripped (fst b) in before != 45 and before != 173
+          found = V.filter keep (linebreaks stripped)
+          opportunities = if V.len found > 0 then V.take found (V.len found - 1) else found
       in unicodeFrom line mapping opportunities 0 0 0 V.empty
 
 -- The words of `line`, by `separator`.
@@ -119,18 +113,16 @@ findWords separator line =
 @terminating
 hyphenFrom : Array (Int, Char) -> Int -> Vector Int -> Vector Int
 hyphenFrom cs i acc =
-  let
-    n = arrayLen cs
+  let n = arrayLen cs
   in if i >= n
     then acc
-    else let
-      ok =
-        charCode (charAt cs i) == 45
-          and i > 0
-          and i + 1 < n
-          and isAlphanumeric (charAt cs (i - 1))
-          and isAlphanumeric (charAt cs (i + 1))
-    in hyphenFrom cs (i + 1) (if ok then V.pushBack acc (offsetAt cs i + 1) else acc)
+    else let ok =
+               charCode (charAt cs i) == 45
+                 and i > 0
+                 and i + 1 < n
+                 and isAlphanumeric (charAt cs (i - 1))
+                 and isAlphanumeric (charAt cs (i + 1))
+         in hyphenFrom cs (i + 1) (if ok then V.pushBack acc (offsetAt cs i + 1) else acc)
 
 -- After each hyphen with a letter or digit on both sides.
 hyphenPoints : String -> Vector Int
@@ -148,19 +140,16 @@ splitPoints splitter word =
 @terminating
 splitFromPoint : Word -> Vector Int -> Int -> Int -> Vector Word -> Vector Word
 splitFromPoint w points k prev acc =
-  let
-    text = wordText w
+  let text = wordText w
   in if k >= V.len points
     then if prev < byteLength text or prev == 0
-      then let
-        rest = drop text prev
-      in V.pushBack acc (mkWord rest (wordWhitespace w) (wordPenalty w) (displayWidth rest))
+      then let rest = drop text prev
+           in V.pushBack acc (mkWord rest (wordWhitespace w) (wordPenalty w) (displayWidth rest))
       else acc
-    else let
-      idx = V.getOr 0 points k
-      piece = slice text prev idx
-      penalty = if endsWith "-" (slice text 0 idx) then "" else "-"
-    in splitFromPoint w points (k + 1) idx (V.pushBack acc (mkWord piece "" penalty (displayWidth piece)))
+    else let idx = V.getOr 0 points k
+             piece = slice text prev idx
+             penalty = if endsWith "-" (slice text 0 idx) then "" else "-"
+         in splitFromPoint w points (k + 1) idx (V.pushBack acc (mkWord piece "" penalty (displayWidth piece)))
 
 -- One word as the pieces `splitter` splits it into. Every piece but the last
 -- has no whitespace, and a hyphen for its penalty unless it ends in one.
