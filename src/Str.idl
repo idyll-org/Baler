@@ -223,7 +223,7 @@ trim s = trimStartBy isWhitespace (trimEnd s)
 
 @pub(pkg)
 anyChar : (Char -> Bool) -> String -> Bool
-anyChar keep s = V.any (\p -> keep (snd p)) (V.fromArray (indexed s))
+anyChar keep s = s |> indexed |> V.fromArray |> V.any (\p -> keep (snd p))
 
 -- The strings of `xs`, one after another.
 @pub(pkg)
