@@ -50,7 +50,7 @@ examples =
     -- #["To be, or not to", "be, that is the", "question."]
     dedent "    def f\n      body\n"
     -- "def f\n  body\n"
-  )
+    )
 ```
 
 `options width` gives the crate's defaults. Each field has a reader,
@@ -87,7 +87,9 @@ your own fragments.
 
 Not ported:
 
-- `termwidth`, because Idyll has no way to ask for the terminal size yet;
+- `termwidth`: `Std.Terminal`'s `size ()` gives the terminal's columns and
+  rows, or `(0, 0)` where there is no terminal, and `options` takes the
+  columns;
 - the `hyphenation` feature, which needs dictionaries.
 
 ## How it's made
