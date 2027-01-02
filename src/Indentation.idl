@@ -3,6 +3,7 @@
 -- Copyright (c) 2016 Martin Geisler, and the Idyll port's authors. Licensed
 -- under the MIT license: see LICENSE and COPYRIGHT.
 
+use Std.Collections.Array as Array
 use Std.Bool (not)
 use Std.Collections.Vector as V
 use Std.Tuple (fst, snd)
@@ -28,7 +29,7 @@ leading line =
 @terminating
 agreeing : Array (Int, Char) -> Array (Int, Char) -> Int -> Int -> Int
 agreeing a b n i
-  | i >= arrayLen a or i >= arrayLen b = n
+  | i >= Array.length a or i >= Array.length b = n
   | charAt a i != charAt b i = offsetAt a i
   | otherwise = agreeing a b n (i + 1)
 

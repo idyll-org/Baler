@@ -4,6 +4,7 @@
 -- The case data is one long string: it is built once, in each test that
 -- reads it, and passed down as `cs`.
 
+use Std.String as S
 use Std.Test (assertEq)
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -17,7 +18,7 @@ use Baler.Indentation
 use Baler.Core (displayWidth)
 
 digit : String -> Int -> Int
-digit cs i = stringByteAt cs i - 48
+digit cs i = S.byteOrStop cs i - 48
 
 @terminating
 numFrom : String -> Int -> Int -> Int -> Int -> Int
@@ -31,7 +32,7 @@ num cs i n = (numFrom cs i n 0 0, i + n)
 
 -- A string at `i`, and where it ends.
 str : String -> Int -> (String, Int)
-str cs i = let len = fst (num cs i 3) in (stringSlice cs (i + 3) (i + 3 + len), i + 3 + len)
+str cs i = let len = fst (num cs i 3) in (S.slice cs (i + 3) (i + 3 + len), i + 3 + len)
 
 @terminating
 strsFrom : String -> Int -> Int -> Int -> Vector String -> (Vector String, Int)
@@ -127,7 +128,7 @@ runCase cs i
             LineEnding.CRLF -> 1
             LineEnding.LF -> 0
         indents =
-          showInt (stringByteLength (optionsInitialIndent o)) ++ " " ++ showInt (stringByteLength (optionsSubsequentIndent o))
+          showInt (S.byteLength (optionsInitialIndent o)) ++ " " ++ showInt (S.byteLength (optionsSubsequentIndent o))
         summary = showInt (optionsWidth o) ++ " " ++ indents ++ " " ++ showInt crlfFound
     in ("unfill " ++ text, expected, #[fst got, summary], snd crlf)
   | kind == 5 =
@@ -162,7 +163,7 @@ check
   -> List (String, List String, List String)
   -> (Int, List (String, List String, List String))
 check cs i count bad
-  | i >= stringByteLength cs = (count, bad)
+  | i >= S.byteLength cs = (count, bad)
   | otherwise =
     case runCase cs i of
       (input, expected, got, next) ->

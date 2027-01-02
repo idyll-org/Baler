@@ -4,6 +4,8 @@
 -- Copyright (c) 2016 Martin Geisler, and the Idyll port's authors. Licensed
 -- under the MIT license: see LICENSE and COPYRIGHT.
 
+use Std.Char as C
+use Std.Collections.Array as Array
 use Std.Bool (not)
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -38,7 +40,7 @@ stripFrom
   -> Vector (Int, Int)
   -> (String, Vector (Int, Int))
 stripFrom line cs i stripped out mapping
-  | i >= arrayLen cs = (concatVector out, mapping)
+  | i >= Array.length cs = (concatVector out, mapping)
   | otherwise =
     let here = offsetAt cs i
         mapping2 = V.pushBack mapping (here, stripped)
@@ -58,7 +60,7 @@ stripAnsi line = stripFrom line (indexed line) 0 0 V.empty V.empty
 codeBefore : String -> Int -> Int
 codeBefore s from =
   let cs = indexed (slice s 0 from)
-  in if arrayLen cs == 0 then 0 - 1 else charCode (charAt cs (arrayLen cs - 1))
+  in if Array.length cs == 0 then 0 - 1 else C.code (charAt cs (Array.length cs - 1))
 
 -- `pos` is how far through `mapping` the search has got; the crate's is one
 -- iterator, used up as it goes.
@@ -113,11 +115,11 @@ findWords separator line =
 @terminating
 hyphenFrom : Array (Int, Char) -> Int -> Vector Int -> Vector Int
 hyphenFrom cs i acc =
-  let n = arrayLen cs
+  let n = Array.length cs
   in if i >= n
     then acc
     else let ok =
-               charCode (charAt cs i) == 45
+               C.code (charAt cs i) == 45
                  and i > 0
                  and i + 1 < n
                  and isAlphanumeric (charAt cs (i - 1))
