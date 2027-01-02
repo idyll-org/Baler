@@ -6,11 +6,11 @@ version = 1
 [[package]]
 name = "UnicodeLinebreak"
 source = "git+https://github.com/idyll-org/UnicodeLinebreak?branch=main"
-rev = "60b496982e74708f2840502b059d8c88f5563055"
-tree = "f77e8e0ebde51a27e0b423a185e48f1b987b75a7"
+rev = "03243e68119872f49bb5f29f08d2de5fec882bcd"
+tree = "7dfbd210dadd7bbffa49ceba64e6a83b20a5ac6c"
 
 [[package]]
 name = "UnicodeWidth"
 source = "git+https://github.com/idyll-org/UnicodeWidth?branch=main"
-rev = "fa8f2d4e32e84b8a677eb5fc1d2e5a5bc118fa92"
-tree = "9d46dfb66c2f6228d868a4894d367bcb676f18f4"
+rev = "80aa6dffdb109874fe958bea3341585ed2ae8094"
+tree = "aa329e974b8c8fbcd13ede6cd1538b8306e07523"
