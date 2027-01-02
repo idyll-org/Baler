@@ -4,6 +4,8 @@
 -- Copyright (c) 2016 Martin Geisler, and the Idyll port's authors. Licensed
 -- under the MIT license: see LICENSE and COPYRIGHT.
 
+use Std.Char as C
+use Std.Collections.Array as Array
 use Std.Bool (not)
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
@@ -149,7 +151,7 @@ fillInplace width text =
 -- What `unfill` treats as part of an indent.
 isPrefixChar : Char -> Bool
 isPrefixChar c =
-  let cp = charCode c
+  let cp = C.code c
   in cp == 32 or cp == 45 or cp == 43 or cp == 42 or cp == 62 or cp == 35 or cp == 47
 
 @terminating
@@ -171,7 +173,7 @@ nonEmptyLines text = nonEmptyFrom text V.empty
 @terminating
 sharedFrom : String -> String -> Array (Int, Char) -> Array (Int, Char) -> Int -> String
 sharedFrom prefix current a b i
-  | i >= arrayLen a or i >= arrayLen b = current
+  | i >= Array.length a or i >= Array.length b = current
   | charAt a i != charAt b i = slice prefix 0 (offsetAt a i)
   | otherwise = sharedFrom prefix current a b (i + 1)
 

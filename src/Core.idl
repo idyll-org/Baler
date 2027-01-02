@@ -4,6 +4,8 @@
 -- Copyright (c) 2016 Martin Geisler, and the Idyll port's authors. Licensed
 -- under the MIT license: see LICENSE and COPYRIGHT.
 
+use Std.Char as C
+use Std.Collections.Array as Array
 use Std.Collections.Vector as V
 use Std.Collections.Vector (Vector)
 use UnicodeWidth (charWidth)
@@ -12,17 +14,17 @@ use Baler.Str (indexed, charAt, offsetAt, byteLength, slice, trimEndSpaces)
 @terminating
 csiEnd : Array (Int, Char) -> Int -> Int
 csiEnd cs k =
-  let n = arrayLen cs
+  let n = Array.length cs
   in if k >= n
     then n
-    else let c = charCode (charAt cs k) in if c >= 64 and c <= 126 then k + 1 else csiEnd cs (k + 1)
+    else let c = C.code (charAt cs k) in if c >= 64 and c <= 126 then k + 1 else csiEnd cs (k + 1)
 
 @terminating
 oscEnd : Array (Int, Char) -> Int -> Int -> Int
 oscEnd cs k last
-  | k >= arrayLen cs = arrayLen cs
+  | k >= Array.length cs = Array.length cs
   | otherwise =
-    let c = charCode (charAt cs k)
+    let c = C.code (charAt cs k)
     in if c == 7 or (c == 92 and last == 27) then k + 1 else oscEnd cs (k + 1) c
 
 -- Where the characters of a terminal escape sequence end, if the character
@@ -33,13 +35,13 @@ oscEnd cs k last
 @pub(pkg)
 skipAnsi : Array (Int, Char) -> Int -> Int
 skipAnsi cs i
-  | charCode (charAt cs i) != 27 = 0 - 1
+  | C.code (charAt cs i) != 27 = 0 - 1
   | i + 1 >= n = n
   | otherwise =
-    let next = charCode (charAt cs (i + 1))
+    let next = C.code (charAt cs (i + 1))
     in if next == 91 then csiEnd cs (i + 2) else if next == 93 then oscEnd cs (i + 2) 93 else i + 2
   where
-    n = arrayLen cs
+    n = Array.length cs
 
 -- The columns a character takes: its Unicode width, or none for a control
 -- character.
@@ -53,7 +55,7 @@ charColumns c =
 @terminating
 widthFrom : Array (Int, Char) -> Int -> Int -> Int
 widthFrom cs i w
-  | i >= arrayLen cs = w
+  | i >= Array.length cs = w
   | otherwise =
     let skip = skipAnsi cs i
     in if skip >= 0
@@ -108,7 +110,7 @@ wordFrom text =
 apart : Int -> Word -> Array (Int, Char) -> Int -> Int -> Int -> Vector Word -> Vector Word
 apart lineWidth w cs i offset width acc =
   let text = w.word
-  in if i >= arrayLen cs
+  in if i >= Array.length cs
     then if offset < byteLength text
       then V.pushBack acc (mkWord (slice text offset (byteLength text)) w.whitespace w.penalty width)
       else acc
